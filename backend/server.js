@@ -7,6 +7,8 @@ require('dotenv').config();
 // Import routes
 const authRoutes = require('./routes/auth');
 const quizRoutes = require('./routes/quiz');
+const progressRoutes = require('./routes/progress');
+const recommendationRoutes = require('./routes/recommendation');
 
 const app = express();
 
@@ -18,6 +20,8 @@ app.use(morgan('dev'));
 // Routes
 app.use('/api/auth', authRoutes);
 app.use('/api/quiz', quizRoutes);
+app.use('/api/progress', progressRoutes);
+app.use('/api/recommendations', recommendationRoutes);
 
 // Test route
 app.get('/', (req, res) => {
@@ -30,7 +34,10 @@ app.get('/', (req, res) => {
             profile: 'GET /api/auth/me',
             startQuiz: 'GET /api/quiz/start?topic=C++',
             evaluateAnswer: 'POST /api/quiz/evaluate',
-            finishQuiz: 'POST /api/quiz/finish'
+            finishQuiz: 'POST /api/quiz/finish',
+            progress: 'GET /api/progress',
+            generateRecommendations: 'POST /api/recommendations/generate',
+            getRecommendations: 'GET /api/recommendations'
         }
     });
 });
