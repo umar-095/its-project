@@ -6,6 +6,7 @@ require('dotenv').config();
 
 // Import routes
 const authRoutes = require('./routes/auth');
+const quizRoutes = require('./routes/quiz');
 
 const app = express();
 
@@ -16,6 +17,7 @@ app.use(morgan('dev'));
 
 // Routes
 app.use('/api/auth', authRoutes);
+app.use('/api/quiz', quizRoutes);
 
 // Test route
 app.get('/', (req, res) => {
@@ -25,12 +27,15 @@ app.get('/', (req, res) => {
         endpoints: {
             register: 'POST /api/auth/register',
             login: 'POST /api/auth/login',
-            profile: 'GET /api/auth/me'
+            profile: 'GET /api/auth/me',
+            startQuiz: 'GET /api/quiz/start?topic=C++',
+            evaluateAnswer: 'POST /api/quiz/evaluate',
+            finishQuiz: 'POST /api/quiz/finish'
         }
     });
 });
 
-// 404 handler - for undefined routes
+// 404 handler
 app.use((req, res) => {
     res.status(404).json({
         success: false,
