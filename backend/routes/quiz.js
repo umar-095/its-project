@@ -23,7 +23,7 @@ router.get('/start', authMiddleware, async (req, res) => {
         if (!quiz) {
             return res.status(404).json({
                 success: false,
-                message: `No quiz found for topic: ${topic}`
+                message: `No quiz found for topic: ${topicQuery}`
             });
         }
 
@@ -239,6 +239,28 @@ router.post('/finish', authMiddleware, async (req, res) => {
         if (!user.badge || badgeRank[badgeEarned] > badgeRank[user.badge]) {
             user.badge = badgeEarned;
             await user.save();
+        }
+
+        // ============================================
+        // 🔔 SEND REAL-TIME NOTIFICATIONS
+        // ============================================
+        const sendNotification = req.app.get('sendNotification');
+        if (sendNotification) {
+            // Notify about quiz completion
+            await sendNotification(req.user.userId, {
+                message: `Quiz completed! You scored ${finalScore}% and earned the ${badgeEarned} badge.`,
+                type: 'quiz_completed',
+                relatedId: attempt._id
+            });
+
+            // If badge was upgraded, send extra notification
+            if (!user.badge || badgeRank[badgeEarned] > badgeRank[user.badge]) {
+                await sendNotification(req.user.userId, {
+                    message: `🎉 Congratulations! Your badge has been upgraded to ${badgeEarned}!`,
+                    type: 'badge_upgrade',
+                    relatedId: attempt._id
+                });
+            }
         }
 
         // Return final result

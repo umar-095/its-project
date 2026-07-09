@@ -1,4 +1,5 @@
 const express = require('express');
+const http = require('http');
 const mongoose = require('mongoose');
 const cors = require('cors');
 const morgan = require('morgan');
@@ -9,19 +10,36 @@ const authRoutes = require('./routes/auth');
 const quizRoutes = require('./routes/quiz');
 const progressRoutes = require('./routes/progress');
 const recommendationRoutes = require('./routes/recommendation');
+const adminRoutes = require('./routes/admin');
+const notificationRoutes = require('./routes/notification');
+
+// Import Socket.IO setup
+const { initSocket, sendNotification } = require('./socket/socket');
 
 const app = express();
+
+// Create HTTP server (needed for Socket.IO)
+const server = http.createServer(app);
+
+// Initialize Socket.IO
+const io = initSocket(server);
 
 // Middleware
 app.use(cors());
 app.use(express.json());
 app.use(morgan('dev'));
 
+// Make io and sendNotification available to routes
+app.set('io', io);
+app.set('sendNotification', sendNotification);
+
 // Routes
 app.use('/api/auth', authRoutes);
 app.use('/api/quiz', quizRoutes);
 app.use('/api/progress', progressRoutes);
 app.use('/api/recommendations', recommendationRoutes);
+app.use('/api/admin', adminRoutes);
+app.use('/api/notifications', notificationRoutes);
 
 // Test route
 app.get('/', (req, res) => {
@@ -37,7 +55,10 @@ app.get('/', (req, res) => {
             finishQuiz: 'POST /api/quiz/finish',
             progress: 'GET /api/progress',
             generateRecommendations: 'POST /api/recommendations/generate',
-            getRecommendations: 'GET /api/recommendations'
+            getRecommendations: 'GET /api/recommendations',
+            adminUsers: 'GET /api/admin/users',
+            adminReports: 'POST /api/admin/reports',
+            notifications: 'GET /api/notifications'
         }
     });
 });
@@ -56,9 +77,10 @@ const PORT = process.env.PORT || 5000;
 mongoose.connect(process.env.MONGODB_URI)
     .then(() => {
         console.log('✅ Connected to MongoDB');
-        app.listen(PORT, () => {
+        server.listen(PORT, () => {
             console.log(`🚀 Server running on port ${PORT}`);
             console.log(`📡 API available at http://localhost:${PORT}/api`);
+            console.log(`🔌 WebSocket ready for real-time notifications`);
         });
     })
     .catch((err) => {
