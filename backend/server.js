@@ -87,3 +87,6 @@ mongoose.connect(process.env.MONGODB_URI)
         console.error('❌ MongoDB connection error:', err.message);
         process.exit(1);
     });
+const feedbackRoutes = require('./routes/feedback');
+       // ... 
+        app.use('/api/feedback', feedbackRoutes); 
