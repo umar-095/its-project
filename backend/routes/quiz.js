@@ -104,7 +104,7 @@ router.post('/evaluate', authMiddleware, async (req, res) => {
         }
 
         // Check if answer is correct
-        const isCorrect = question.correctAnswer === selectedOption;
+        const isCorrect = question.correctAnswer.trim() === selectedOption.trim();
 
         // Calculate new score
         const totalAnswered = (questionsAnswered || 0) + 1;
