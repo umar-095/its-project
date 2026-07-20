@@ -84,13 +84,12 @@ async function findWeakConcepts(userId) {
 }
 
 // ============================================
-// Helper: Rank resources by relevance
+// Helper: Rank resources by relevance (FIXED)
 // ============================================
 function rankResources(resources) {
-    // Simple ranking: give each resource a score
     return resources.map((res, index) => ({
         ...res,
-        relevanceScore: 0.8 - (index * 0.1)
+        relevanceScore: Math.max(0.05, Math.round((0.9 - (index * 0.07)) * 100) / 100)
     })).sort((a, b) => b.relevanceScore - a.relevanceScore);
 }
 
