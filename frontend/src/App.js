@@ -9,6 +9,7 @@ import Register from './pages/Register';
 import Dashboard from './pages/Dashboard';
 import Quiz from './pages/Quiz';
 import Recommendations from './pages/Recommendations';
+import Progress from './pages/Progress';
 
 // Protected Route – redirects to login if not authenticated
 const ProtectedRoute = ({ children }) => {
@@ -51,6 +52,7 @@ function App() {
                         <Route path="*" element={<Navigate to="/dashboard" />} />
                         <Route path="/quiz" element={<ProtectedRoute><Quiz /></ProtectedRoute>} />
                         <Route path="/recommendations" element={<ProtectedRoute><Recommendations /></ProtectedRoute>} />
+                        <Route path="/progress" element={<ProtectedRoute><Progress /></ProtectedRoute>} />
                     </Routes>
                 </Router>
                 <ToastContainer
