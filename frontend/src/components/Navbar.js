@@ -75,12 +75,12 @@ const Navbar = () => {
                         cursor: 'pointer',
                         flexShrink: 0,
                         marginRight: '20px',
-                        minWidth: '320px',
+                        minWidth: '220px',
                         display: 'flex',
                         alignItems: 'center',
                     }}
                 >
-                    <MainLogo width={320} height={75} />
+                    <MainLogo width={280} height={55} />
                 </motion.div>
 
                 {/* Center: Nav Links */}
@@ -134,6 +134,7 @@ const Navbar = () => {
 
                     {/* Notifications */}
                     <motion.button
+                        onClick={() => navigate('/notifications')}
                         whileHover={{ scale: 1.1 }}
                         whileTap={{ scale: 0.9 }}
                         style={{

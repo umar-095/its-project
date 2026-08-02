@@ -1,4 +1,5 @@
 const express = require('express');
+const mongoose = require('mongoose');
 const Notification = require('../models/Notification');
 const { authMiddleware } = require('../middleware/authMiddleware');
 
@@ -13,7 +14,7 @@ router.use(authMiddleware);
 // ============================================
 router.get('/', async (req, res) => {
     try {
-        const userId = req.user.userId;
+        const userId = new mongoose.Types.ObjectId(req.user.userId);
         const limit = parseInt(req.query.limit) || 20;
         const unreadOnly = req.query.unread === 'true';
 
@@ -56,7 +57,7 @@ router.patch('/:id/read', async (req, res) => {
     try {
         const notification = await Notification.findOne({
             _id: req.params.id,
-            userId: req.user.userId
+            userId: new mongoose.Types.ObjectId(req.user.userId)
         });
 
         if (!notification) {
@@ -89,7 +90,7 @@ router.patch('/:id/read', async (req, res) => {
 router.patch('/read-all', async (req, res) => {
     try {
         await Notification.updateMany(
-            { userId: req.user.userId, read: false },
+            { userId: new mongoose.Types.ObjectId(req.user.userId), read: false },
             { read: true }
         );
 

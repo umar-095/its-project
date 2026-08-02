@@ -16,9 +16,8 @@ router.get('/start', authMiddleware, async (req, res) => {
 
         // Flexible search: find quiz that contains the topic keyword
         const quiz = await Quiz.findOne({
-         topic: { $regex: topicQuery, $options: 'i' }
+            topic: { $regex: topicQuery, $options: 'i' }
         });
-
 
         if (!quiz) {
             return res.status(404).json({
@@ -27,21 +26,25 @@ router.get('/start', authMiddleware, async (req, res) => {
             });
         }
 
-        // Get first 3 medium-difficulty questions
+        // Get first 3 medium-difficulty questions - RANDOM selection
         const mediumQuestions = quiz.questions.filter(q => q.difficulty === 'Intermediate');
-
+        
         if (mediumQuestions.length < 3) {
             return res.status(400).json({
                 success: false,
-                message: 'Not enough questions available'
+                message: 'Not enough Intermediate questions available'
             });
         }
 
-        // Pick first 3 (or random 3 if you prefer)
-        const firstQuestions = mediumQuestions.slice(0, 3).map(q => ({
+        // Shuffle and pick 3 random questions
+        const shuffledQuestions = [...mediumQuestions].sort(() => Math.random() - 0.5);
+        const selectedQuestions = shuffledQuestions.slice(0, 3);
+
+        // Map and shuffle options for each question
+        const firstQuestions = selectedQuestions.map(q => ({
             questionId: q._id,
             text: q.text,
-            options: q.options,
+            options: [...q.options].sort(() => Math.random() - 0.5),
             concept: q.concept,
             difficulty: q.difficulty
         }));
@@ -119,20 +122,26 @@ router.post('/evaluate', authMiddleware, async (req, res) => {
         const answeredIds = req.body.answeredIds || [];
         answeredIds.push(questionId);
 
-        let nextQuestion = quiz.questions.find(q =>
+        // Get available questions of target difficulty
+        let availableQuestions = quiz.questions.filter(q =>
             q.difficulty === nextDifficulty && !answeredIds.includes(q._id.toString())
         );
 
         // Fallback: if no question of target difficulty, try other difficulties
-        if (!nextQuestion) {
+        if (availableQuestions.length === 0) {
             const difficulties = ['Intermediate', 'Beginner', 'Advanced'];
             for (const diff of difficulties) {
-                nextQuestion = quiz.questions.find(q =>
+                availableQuestions = quiz.questions.filter(q =>
                     q.difficulty === diff && !answeredIds.includes(q._id.toString())
                 );
-                if (nextQuestion) break;
+                if (availableQuestions.length > 0) break;
             }
         }
+
+        // Pick a random question from available ones
+        const nextQuestion = availableQuestions.length > 0 
+            ? availableQuestions[Math.floor(Math.random() * availableQuestions.length)]
+            : null;
 
         // Build response for this question
         const questionResponse = {
@@ -156,7 +165,7 @@ router.post('/evaluate', authMiddleware, async (req, res) => {
                 nextQuestion: nextQuestion ? {
                     questionId: nextQuestion._id,
                     text: nextQuestion.text,
-                    options: nextQuestion.options,
+                    options: [...nextQuestion.options].sort(() => Math.random() - 0.5),
                     concept: nextQuestion.concept,
                     difficulty: nextQuestion.difficulty
                 } : null,
@@ -241,19 +250,26 @@ router.post('/finish', authMiddleware, async (req, res) => {
             await user.save();
         }
 
-        // ============================================
-        // 🔔 SEND REAL-TIME NOTIFICATIONS
-        // ============================================
+        // Send real-time notifications
+        // Check if notifications are enabled
+        const fs = require('fs');
+        const path = require('path');
+        const settingsPath = path.join(__dirname, '..', 'data', 'settings.json');
+        let enableNotifications = true;
+
+        if (fs.existsSync(settingsPath)) {
+            const settings = JSON.parse(fs.readFileSync(settingsPath, 'utf8'));
+            enableNotifications = settings.enableNotifications !== false;
+        }
+
         const sendNotification = req.app.get('sendNotification');
-        if (sendNotification) {
-            // Notify about quiz completion
+        if (sendNotification && enableNotifications) {
             await sendNotification(req.user.userId, {
                 message: `Quiz completed! You scored ${finalScore}% and earned the ${badgeEarned} badge.`,
                 type: 'quiz_completed',
                 relatedId: attempt._id
             });
 
-            // If badge was upgraded, send extra notification
             if (!user.badge || badgeRank[badgeEarned] > badgeRank[user.badge]) {
                 await sendNotification(req.user.userId, {
                     message: `🎉 Congratulations! Your badge has been upgraded to ${badgeEarned}!`,

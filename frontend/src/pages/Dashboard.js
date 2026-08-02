@@ -16,6 +16,7 @@ import MainLogo from '../components/MainLogo';
 import HeroEntity from '../components/HeroEntity';
 import { progressAPI, feedbackAPI } from '../services/api';
 import { toast } from 'react-toastify';
+import { settingsAPI } from '../services/api';
 
 const Dashboard = () => {
     const { user } = useAuth();
@@ -26,7 +27,20 @@ const Dashboard = () => {
     const [feedbacks, setFeedbacks] = useState([]);
     const [feedbackForm, setFeedbackForm] = useState({ rating: 5, message: '' });
     const [submitting, setSubmitting] = useState(false);
-
+    const [settings, setSettings] = useState({ enableFeedback: true, enableNotifications: true });
+    useEffect(() => {
+    const fetchSettings = async () => {
+        try {
+            const response = await settingsAPI.getPublic();
+            if (response.data.success) {
+                setSettings(response.data.data);
+            }
+        } catch (error) {
+            console.log('Using default settings');
+        }
+    };
+    fetchSettings();
+}, []);
     const isDark = theme === 'dark';
 
     useEffect(() => {
@@ -207,7 +221,7 @@ const Dashboard = () => {
                     </div>
 
                     {/* Hero Entity */}
-                    <HeroEntity size={220} />
+                    <HeroEntity size={480} />
                 </motion.div>
 
                 {/* STATS GRID */}
@@ -285,64 +299,42 @@ const Dashboard = () => {
                     </div>
                 </motion.div>
 
-                {/* TOPIC PERFORMANCE & RECENT ATTEMPTS */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(400px, 1fr))', gap: '20px', marginBottom: '28px' }}>
-                    <motion.div
-                        initial={{ opacity: 0, x: -30 }}
-                        animate={{ opacity: 1, x: 0 }}
-                        transition={{ delay: 0.4 }}
-                        style={{ background: colors.surface, borderRadius: '22px', padding: '26px', border: `1px solid ${colors.border}` }}
-                    >
-                        <h3 style={{ fontSize: '16px', fontWeight: 700, color: colors.text, marginBottom: '18px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                            <div style={{ width: '32px', height: '32px', borderRadius: '8px', background: isDark ? 'rgba(20,184,166,0.2)' : '#F0FDFA', color: '#0D9488', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><FiBarChart2 size={16} /></div>
-                            Topic Performance
-                        </h3>
-                        {stats?.topicPerformance && stats.topicPerformance.length > 0 ? (
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-                                {stats.topicPerformance.slice(0, 5).map((topic, i) => (
-                                    <div key={i}>
-                                        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '5px' }}>
-                                            <span style={{ fontSize: '13px', fontWeight: 600, color: colors.text, textTransform: 'capitalize' }}>{topic.concept}</span>
-                                            <span style={{ fontSize: '13px', fontWeight: 700, color: topic.accuracy >= 60 ? '#059669' : '#EF4444' }}>{topic.accuracy}%</span>
-                                        </div>
-                                        <div style={{ width: '100%', height: '7px', background: colors.border, borderRadius: '3px', overflow: 'hidden' }}>
-                                            <motion.div style={{ height: '100%', borderRadius: '3px', background: topic.accuracy >= 60 ? '#059669' : '#EF4444' }} initial={{ width: 0 }} animate={{ width: `${topic.accuracy}%` }} transition={{ duration: 0.6, delay: i * 0.1 }} />
-                                        </div>
-                                    </div>
-                                ))}
-                            </div>
-                        ) : (
-                            <p style={{ textAlign: 'center', color: colors.textMuted, padding: '30px 0', fontSize: '13px' }}>Complete a quiz to see performance!</p>
-                        )}
-                    </motion.div>
+                {/* VIEW PROGRESS & ACTIVITY LINKS */}
+                <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.35 }}
+                style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '20px', marginBottom: '28px' }}>
+                
+                {/* Topic Performance Card */}
+                <motion.div whileHover={{ y: -4, boxShadow: '0 12px 30px rgba(13,148,136,0.2)' }}
+                    onClick={() => navigate('/progress')}
+                    style={{ background: `linear-gradient(135deg, ${isDark ? '#0D948820' : '#F0FDFA'}, ${colors.surface})`, borderRadius: '20px', padding: '32px 28px', border: `1px solid ${colors.border}`, cursor: 'pointer', transition: 'all 0.3s ease', textAlign: 'center' }}>
+                    <div style={{ width: '56px', height: '56px', borderRadius: '16px', background: '#0D948820', color: '#0D9488', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 16px' }}>
+                        <FiBarChart2 size={28} />
+                    </div>
+                    <h3 style={{ fontSize: '18px', fontWeight: 700, color: colors.text, marginBottom: '8px' }}>Topic Performance</h3>
+                    <p style={{ fontSize: '14px', color: colors.textSecondary, marginBottom: '16px', lineHeight: 1.5 }}>
+                        Track your mastery across different C++ concepts. See which topics you excel at and where you need more practice.
+                    </p>
+                    <span style={{ fontSize: '13px', fontWeight: 600, color: '#0D9488', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}>
+                        View Details <FiArrowRight size={16} />
+                    </span>
+                </motion.div>
 
-                    <motion.div
-                        initial={{ opacity: 0, x: 30 }}
-                        animate={{ opacity: 1, x: 0 }}
-                        transition={{ delay: 0.4 }}
-                        style={{ background: colors.surface, borderRadius: '22px', padding: '26px', border: `1px solid ${colors.border}` }}
-                    >
-                        <h3 style={{ fontSize: '16px', fontWeight: 700, color: colors.text, marginBottom: '18px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                            <div style={{ width: '32px', height: '32px', borderRadius: '8px', background: isDark ? 'rgba(245,158,11,0.2)' : '#FFFBEB', color: '#D97706', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><FiCalendar size={16} /></div>
-                            Recent Attempts
-                        </h3>
-                        {stats?.attempts && stats.attempts.length > 0 ? (
-                            stats.attempts.slice(0, 4).map((attempt, i) => (
-                                <motion.div key={i} whileHover={{ x: 3 }} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '10px', borderRadius: '10px', borderBottom: i < stats.attempts.slice(0, 4).length - 1 ? `1px solid ${colors.border}` : 'none' }}>
-                                    <div style={{ width: '38px', height: '38px', borderRadius: '10px', background: badgeConfig[attempt.badgeEarned]?.bg || '#ECFDF5', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '20px', flexShrink: 0 }}>
-                                        {badgeConfig[attempt.badgeEarned]?.icon || '🌱'}
-                                    </div>
-                                    <div style={{ flex: 1 }}>
-                                        <p style={{ fontSize: '13px', fontWeight: 600, color: colors.text }}>Score: {attempt.score}% • {attempt.correctAnswers}/{attempt.totalQuestions}</p>
-                                        <p style={{ fontSize: '11px', color: colors.textMuted }}>{new Date(attempt.completedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</p>
-                                    </div>
-                                </motion.div>
-                            ))
-                        ) : (
-                            <p style={{ textAlign: 'center', color: colors.textMuted, padding: '30px 0', fontSize: '13px' }}>No attempts yet. Start a quiz!</p>
-                        )}
-                    </motion.div>
-                </div>
+                {/* Recent Activity Card */}
+                <motion.div whileHover={{ y: -4, boxShadow: '0 12px 30px rgba(217,119,6,0.2)' }}
+                    onClick={() => navigate('/progress')}
+                    style={{ background: `linear-gradient(135deg, ${isDark ? '#D9770620' : '#FFFBEB'}, ${colors.surface})`, borderRadius: '20px', padding: '32px 28px', border: `1px solid ${colors.border}`, cursor: 'pointer', transition: 'all 0.3s ease', textAlign: 'center' }}>
+                    <div style={{ width: '56px', height: '56px', borderRadius: '16px', background: '#D9770620', color: '#D97706', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 16px' }}>
+                        <FiCalendar size={28} />
+                    </div>
+                    <h3 style={{ fontSize: '18px', fontWeight: 700, color: colors.text, marginBottom: '8px' }}>Recent Quiz Activity</h3>
+                    <p style={{ fontSize: '14px', color: colors.textSecondary, marginBottom: '16px', lineHeight: 1.5 }}>
+                        Review your quiz history, scores, and badges. Monitor your learning progress over time.
+                    </p>
+                    <span style={{ fontSize: '13px', fontWeight: 600, color: '#D97706', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}>
+                        View History <FiArrowRight size={16} />
+                    </span>
+                </motion.div>
+            </motion.div>
 
                 {/* AI FEATURES */}
                 <motion.div
@@ -373,6 +365,7 @@ const Dashboard = () => {
                 </motion.div>
 
                 {/* FEEDBACK SECTION */}
+                {settings.enableFeedback && (
                 <motion.div
                     initial={{ opacity: 0, y: 30 }}
                     animate={{ opacity: 1, y: 0 }}
@@ -452,7 +445,7 @@ const Dashboard = () => {
                         </div>
                     </div>
                 </motion.div>
-
+                )}
                 {/* FAQ */}
                 <motion.div
                     initial={{ opacity: 0, y: 30 }}
@@ -492,7 +485,7 @@ const Dashboard = () => {
                 }}>
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '32px' }}>
                         <div>
-                            <MainLogo width={300} height={70} />
+                            <MainLogo width={280} height={55} />
                             <p style={{ fontSize: '12px', color: '#94A3B8', marginTop: '14px', lineHeight: 1.6 }}>
                                 AI‑powered adaptive learning for C++ programming with intelligent quizzes, real‑time explanations, and personalized recommendations.
                             </p>

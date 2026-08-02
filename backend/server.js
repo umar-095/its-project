@@ -12,6 +12,7 @@ const progressRoutes = require('./routes/progress');
 const recommendationRoutes = require('./routes/recommendation');
 const adminRoutes = require('./routes/admin');
 const notificationRoutes = require('./routes/notification');
+const feedbackRoutes = require('./routes/feedback');
 
 // Import Socket.IO setup
 const { initSocket, sendNotification } = require('./socket/socket');
@@ -40,7 +41,9 @@ app.use('/api/progress', progressRoutes);
 app.use('/api/recommendations', recommendationRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/notifications', notificationRoutes);
-
+app.use('/api/feedback', feedbackRoutes);
+app.use('/api/settings', require('./routes/settings'));
+app.use('/api/audit', require('./routes/auditLog'));
 // Test route
 app.get('/', (req, res) => {
     res.json({
@@ -87,6 +90,7 @@ mongoose.connect(process.env.MONGODB_URI)
         console.error('❌ MongoDB connection error:', err.message);
         process.exit(1);
     });
-const feedbackRoutes = require('./routes/feedback');
-       // ... 
-        app.use('/api/feedback', feedbackRoutes); 
+const auditLogRoutes = require('./routes/auditLog');
+app.use('/api/audit', auditLogRoutes);
+const settingsRoutes = require('./routes/settings');
+app.use('/api/settings', settingsRoutes);

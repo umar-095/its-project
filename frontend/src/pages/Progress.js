@@ -11,6 +11,7 @@ import { useTheme } from '../context/ThemeContext';
 import Navbar from '../components/Navbar';
 import { progressAPI } from '../services/api';
 
+
 const Progress = () => {
     const { theme } = useTheme();
     const navigate = useNavigate();
@@ -18,6 +19,7 @@ const Progress = () => {
     const [stats, setStats] = useState(null);
     const [loading, setLoading] = useState(true);
     const [selectedAttempt, setSelectedAttempt] = useState(null);
+    const [topicFilter, setTopicFilter] = useState('overall'); // 'overall' or 'recent'
 
     const colors = {
         bg: isDark ? '#0F172A' : '#F8FAFC',
@@ -186,55 +188,43 @@ const Progress = () => {
                 }}>
                     
                     {/* Topic Performance */}
-                    <motion.div
-                        initial={{ opacity: 0, x: -20 }}
-                        animate={{ opacity: 1, x: 0 }}
-                        transition={{ delay: 0.3 }}
-                        style={{
-                            background: colors.surface,
-                            borderRadius: '20px',
-                            padding: '26px',
-                            border: `1px solid ${colors.border}`,
-                            boxShadow: '0 2px 8px rgba(0,0,0,0.04)',
-                        }}
-                    >
-                        <h3 style={{
-                            fontSize: '17px', fontWeight: 700, color: colors.text,
-                            marginBottom: '20px', display: 'flex', alignItems: 'center', gap: '8px',
-                        }}>
-                            <FiBarChart2 size={18} color={colors.teal} /> Topic Performance
-                        </h3>
+                    <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.3 }}
+                        style={{ background: colors.surface, borderRadius: '20px', padding: '26px', border: `1px solid ${colors.border}`, boxShadow: '0 2px 8px rgba(0,0,0,0.04)' }}>
+                        
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+                            <h3 style={{ fontSize: '17px', fontWeight: 700, color: colors.text, display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                <FiBarChart2 size={18} color={colors.teal} /> Topic Performance
+                            </h3>
+                            
+                            {/* Toggle: Overall / Recent */}
+                            <div style={{ display: 'flex', background: colors.border, borderRadius: '10px', padding: '3px' }}>
+                                <button onClick={() => setTopicFilter('overall')}
+                                    style={{ padding: '6px 16px', borderRadius: '8px', border: 'none', cursor: 'pointer', fontSize: '12px', fontWeight: 600, fontFamily: "'Inter', sans-serif",
+                                        background: topicFilter === 'overall' ? colors.teal : 'transparent',
+                                        color: topicFilter === 'overall' ? '#FFFFFF' : colors.textSecondary, transition: 'all 0.3s ease' }}>
+                                    Overall
+                                </button>
+                                <button onClick={() => setTopicFilter('recent')}
+                                    style={{ padding: '6px 16px', borderRadius: '8px', border: 'none', cursor: 'pointer', fontSize: '12px', fontWeight: 600, fontFamily: "'Inter', sans-serif",
+                                        background: topicFilter === 'recent' ? colors.teal : 'transparent',
+                                        color: topicFilter === 'recent' ? '#FFFFFF' : colors.textSecondary, transition: 'all 0.3s ease' }}>
+                                    Recent
+                                </button>
+                            </div>
+                        </div>
+
                         {stats?.topicPerformance && stats.topicPerformance.length > 0 ? (
                             <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-                                {stats.topicPerformance.map((topic, i) => (
+                                {/* Show all or just last 5 based on filter */}
+                                {(topicFilter === 'overall' ? stats.topicPerformance : stats.topicPerformance.slice(0, 5)).map((topic, i) => (
                                     <div key={i}>
                                         <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '5px' }}>
-                                            <span style={{ fontSize: '13px', fontWeight: 600, color: colors.text, textTransform: 'capitalize' }}>
-                                                {topic.concept}
-                                            </span>
-                                            <span style={{
-                                                fontSize: '13px', fontWeight: 700,
-                                                color: topic.accuracy >= 60 ? colors.emerald : colors.rose,
-                                            }}>
-                                                {topic.accuracy}%
-                                            </span>
+                                            <span style={{ fontSize: '13px', fontWeight: 600, color: colors.text, textTransform: 'capitalize' }}>{topic.concept}</span>
+                                            <span style={{ fontSize: '13px', fontWeight: 700, color: topic.accuracy >= 60 ? colors.emerald : colors.rose }}>{topic.accuracy}%</span>
                                         </div>
-                                        <div style={{
-                                            width: '100%', height: '7px',
-                                            background: colors.border,
-                                            borderRadius: '4px', overflow: 'hidden',
-                                        }}>
-                                            <motion.div
-                                                style={{
-                                                    height: '100%', borderRadius: '4px',
-                                                    background: topic.accuracy >= 60
-                                                        ? `linear-gradient(90deg, ${colors.emerald}, #10B981)`
-                                                        : `linear-gradient(90deg, ${colors.rose}, #F97316)`,
-                                                }}
-                                                initial={{ width: 0 }}
-                                                animate={{ width: `${topic.accuracy}%` }}
-                                                transition={{ duration: 0.7, delay: i * 0.1 }}
-                                            />
+                                        <div style={{ width: '100%', height: '7px', background: colors.border, borderRadius: '4px', overflow: 'hidden' }}>
+                                            <motion.div style={{ height: '100%', borderRadius: '4px', background: topic.accuracy >= 60 ? `linear-gradient(90deg, ${colors.emerald}, #10B981)` : `linear-gradient(90deg, ${colors.rose}, #F97316)` }}
+                                                initial={{ width: 0 }} animate={{ width: `${topic.accuracy}%` }} transition={{ duration: 0.7, delay: i * 0.1 }} />
                                         </div>
                                     </div>
                                 ))}
@@ -242,9 +232,7 @@ const Progress = () => {
                         ) : (
                             <div style={{ textAlign: 'center', padding: '40px 0' }}>
                                 <FiBarChart2 size={40} color={colors.textMuted} style={{ marginBottom: '12px', opacity: 0.3 }} />
-                                <p style={{ color: colors.textMuted, fontSize: '14px' }}>
-                                    Complete quizzes to see topic performance!
-                                </p>
+                                <p style={{ color: colors.textMuted, fontSize: '14px' }}>Complete quizzes to see topic performance!</p>
                             </div>
                         )}
                     </motion.div>

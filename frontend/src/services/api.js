@@ -5,7 +5,6 @@ const api = axios.create({
     headers: { 'Content-Type': 'application/json' }
 });
 
-// Attach JWT token to every request
 api.interceptors.request.use((config) => {
     const token = localStorage.getItem('token');
     if (token) {
@@ -14,7 +13,6 @@ api.interceptors.request.use((config) => {
     return config;
 }, (error) => Promise.reject(error));
 
-// Handle 401 errors
 api.interceptors.response.use(
     (response) => response,
     (error) => {
@@ -29,9 +27,13 @@ api.interceptors.response.use(
 
 // Auth APIs
 export const authAPI = {
+    sendOTP: (email) => api.post('/auth/send-otp', { email }),
+    verifyOTP: (email, otp) => api.post('/auth/verify-otp', { email, otp }),
     register: (data) => api.post('/auth/register', data),
     login: (data) => api.post('/auth/login', data),
     getProfile: () => api.get('/auth/me'),
+    forgotPassword: (email) => api.post('/auth/forgot-password', { email }),
+    resetPassword: (data) => api.post('/auth/reset-password', data),
 };
 
 // Quiz APIs
@@ -64,6 +66,26 @@ export const notificationAPI = {
 export const feedbackAPI = {
     submit: (data) => api.post('/feedback', data),
     getAll: () => api.get('/feedback'),
+};
+
+// Admin APIs
+export const adminAPI = {
+    getUsers: (params) => api.get('/admin/users', { params }),
+    getUser: (id) => api.get(`/admin/users/${id}`),
+    updateUser: (id, data) => api.put(`/admin/users/${id}`, data),
+    deactivateUser: (id) => api.patch(`/admin/users/${id}/deactivate`),
+    deleteUser: (id) => api.delete(`/admin/users/${id}`),
+    getReport: (data) => api.post('/admin/reports', data),
+};
+
+export const auditAPI = {
+    getLogs: () => api.get('/audit'),
+};
+
+export const settingsAPI = {
+    getPublic: () => api.get('/settings/public'),
+    get: () => api.get('/settings'),
+    update: (data) => api.put('/settings', data),
 };
 
 export default api;

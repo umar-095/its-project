@@ -1,6 +1,14 @@
 const mongoose = require('mongoose');
 
 const userSchema = new mongoose.Schema({
+    username: {
+        type: String,
+        required: [true, 'Username is required'],
+        unique: true,
+        lowercase: true,
+        trim: true,
+        minlength: [3, 'Username must be at least 3 characters']
+    },
     name: {
         type: String,
         required: [true, 'Name is required'],
@@ -36,9 +44,6 @@ const userSchema = new mongoose.Schema({
         default: Date.now
     }
 });
-
-// Index for faster email search during login
-userSchema.index({ email: 1 });
 
 const User = mongoose.model('User', userSchema);
 
