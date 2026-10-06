@@ -36,6 +36,8 @@ export const authAPI = {
     getProfile: () => api.get('/auth/me'),
     forgotPassword: (email) => api.post('/auth/forgot-password', { email }),
     resetPassword: (data) => api.post('/auth/reset-password', data),
+    changePassword: (data) => api.post('/auth/change-password', data),
+    updateProfile: (data) => api.put('/auth/update-profile', data),
 };
 
 // ============================================
@@ -86,7 +88,7 @@ export const progressAPI = {
 // ============================================
 export const recommendationAPI = {
     // Generate AI recommendations
-    generate: () => api.post('/recommendations/generate', {}),
+    generate: (data = {}) => api.post('/recommendations/generate', data),
     
     // Get existing recommendations
     getRecommendations: () => api.get('/recommendations'),
@@ -209,6 +211,33 @@ export const userAPI = {
     
     // Get user stats
     getStats: () => api.get('/users/stats'),
+};
+
+// ============================================
+// AI TUTOR APIs (Gemini-powered)
+// ============================================
+export const aiAPI = {
+    // List all chats for current user
+    getChats: () => api.get('/ai/chats'),
+    
+    // Get single chat with all messages
+    getChat: (chatId) => api.get(`/ai/chats/${chatId}`),
+    
+    // Toggle pin on chat
+    togglePin: (chatId) => api.patch(`/ai/chats/${chatId}/pin`),
+    
+    // Toggle bookmark on chat
+    toggleBookmark: (chatId) => api.patch(`/ai/chats/${chatId}/bookmark`),
+    
+    // Delete a chat
+    deleteChat: (chatId) => api.delete(`/ai/chats/${chatId}`),
+    
+    // Generate quiz from a topic (returns JSON)
+    generateQuiz: (data) => api.post('/ai/quiz/generate', data),
+    
+    // Get streaming URL — used with fetch + ReadableStream (not axios)
+    // because axios doesn't support SSE streaming in browser
+    getStreamUrl: (endpoint) => `http://localhost:5000/api/ai/${endpoint}`,
 };
 
 // ============================================

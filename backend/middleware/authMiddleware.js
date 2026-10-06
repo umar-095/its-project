@@ -59,7 +59,10 @@ const authMiddleware = async (req, res, next) => {
             badge: user.badge
         };
 
-        // 7. Continue to the next middleware/route handler
+        // 7. Also attach full user for convenience
+        req.userData = user;
+
+        // 8. Continue to the next middleware/route handler
         next();
 
     } catch (error) {
@@ -88,7 +91,7 @@ const authMiddleware = async (req, res, next) => {
 };
 
 // ============================================
-// Admin Middleware
+// Optional: Admin Middleware
 // Checks if the authenticated user is an admin
 // Must be used AFTER authMiddleware
 // ============================================
@@ -103,4 +106,26 @@ const adminMiddleware = (req, res, next) => {
     }
 };
 
-module.exports = { authMiddleware, adminMiddleware };
+// ============================================
+// Optional: Role-based Middleware Factory
+// ============================================
+const requireRole = (roles) => {
+    return (req, res, next) => {
+        if (!req.user) {
+            return res.status(401).json({
+                success: false,
+                message: 'Authentication required'
+            });
+        }
+        if (roles.includes(req.user.role)) {
+            next();
+        } else {
+            res.status(403).json({
+                success: false,
+                message: 'Access denied. Required role: ' + roles.join(' or ')
+            });
+        }
+    };
+};
+
+module.exports = { authMiddleware, adminMiddleware, requireRole };

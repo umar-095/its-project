@@ -3,6 +3,7 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 const { sendOTP, verifyOTP } = require('../services/emailService');
+const { authMiddleware } = require('../middleware/authMiddleware');
 
 const router = express.Router();
 
@@ -140,13 +141,24 @@ router.post('/login', async (req, res) => {
             return res.status(401).json({ success: false, message: 'Invalid username or password' });
         }
 
-        const token = jwt.sign({ userId: user._id, role: user.role }, process.env.JWT_SECRET, { expiresIn: '24h' });
+        const token = jwt.sign(
+            { userId: user._id, role: user.role }, 
+            process.env.JWT_SECRET, 
+            { expiresIn: '24h' }
+        );
 
         res.status(200).json({
             success: true,
             message: 'Login successful!',
             token,
-            user: { id: user._id, username: user.username, name: user.name, email: user.email, role: user.role, badge: user.badge },
+            user: { 
+                id: user._id, 
+                username: user.username, 
+                name: user.name, 
+                email: user.email, 
+                role: user.role, 
+                badge: user.badge 
+            },
         });
     } catch (error) {
         console.error('Login error:', error.message);
@@ -222,15 +234,167 @@ router.post('/reset-password', async (req, res) => {
 
 // ============================================
 // GET /api/auth/me
+// Get current user profile
 // ============================================
-router.get('/me', async (req, res) => {
+router.get('/me', authMiddleware, async (req, res) => {
     try {
-        const userId = req.header('x-user-id');
-        if (!userId) return res.status(401).json({ success: false, message: 'No user ID' });
+        const userId = req.user.userId;
         const user = await User.findById(userId).select('-passwordHash');
-        if (!user) return res.status(404).json({ success: false, message: 'User not found' });
+        if (!user) {
+            return res.status(404).json({ success: false, message: 'User not found' });
+        }
         res.status(200).json({ success: true, user });
     } catch (error) {
+        console.error('Get profile error:', error.message);
+        res.status(500).json({ success: false, message: 'Server error' });
+    }
+});
+
+// ============================================
+// PUT /api/auth/update-profile
+// Update user profile (name, email)
+// ============================================
+router.put('/update-profile', authMiddleware, async (req, res) => {
+    try {
+        const userId = req.user.userId;
+        const { name, email } = req.body;
+
+        const user = await User.findById(userId);
+        if (!user) {
+            return res.status(404).json({ success: false, message: 'User not found' });
+        }
+
+        // Update name if provided
+        if (name) {
+            user.name = name.trim();
+        }
+
+        // Update email if provided and different
+        if (email && email !== user.email) {
+            const existingEmail = await User.findOne({ 
+                email: email.toLowerCase().trim(), 
+                _id: { $ne: userId } 
+            });
+            if (existingEmail) {
+                return res.status(409).json({ 
+                    success: false, 
+                    message: 'Email already in use by another account' 
+                });
+            }
+            user.email = email.toLowerCase().trim();
+        }
+
+        await user.save();
+
+        res.status(200).json({
+            success: true,
+            message: 'Profile updated successfully',
+            user: { 
+                id: user._id, 
+                username: user.username, 
+                name: user.name, 
+                email: user.email, 
+                role: user.role,
+                badge: user.badge
+            }
+        });
+    } catch (error) {
+        console.error('Update profile error:', error.message);
+        res.status(500).json({ success: false, message: 'Server error' });
+    }
+});
+
+// ============================================
+// POST /api/auth/change-password
+// Change user password with current password verification
+// ============================================
+router.post('/change-password', authMiddleware, async (req, res) => {
+    try {
+        const userId = req.user.userId;
+        const { currentPassword, newPassword } = req.body;
+
+        if (!currentPassword || !newPassword) {
+            return res.status(400).json({ 
+                success: false, 
+                message: 'Current password and new password are required' 
+            });
+        }
+
+        if (newPassword.length < 6) {
+            return res.status(400).json({ 
+                success: false, 
+                message: 'New password must be at least 6 characters' 
+            });
+        }
+
+        const user = await User.findById(userId);
+        if (!user) {
+            return res.status(404).json({ success: false, message: 'User not found' });
+        }
+
+        // Verify current password
+        const isMatch = await bcrypt.compare(currentPassword, user.passwordHash);
+        if (!isMatch) {
+            return res.status(401).json({ 
+                success: false, 
+                message: 'Current password is incorrect' 
+            });
+        }
+
+        // Hash new password
+        const salt = await bcrypt.genSalt(12);
+        const passwordHash = await bcrypt.hash(newPassword, salt);
+        user.passwordHash = passwordHash;
+        await user.save();
+
+        res.status(200).json({ 
+            success: true, 
+            message: 'Password changed successfully' 
+        });
+    } catch (error) {
+        console.error('Change password error:', error.message);
+        res.status(500).json({ success: false, message: 'Server error' });
+    }
+});
+
+// ============================================
+// DELETE /api/auth/delete-account
+// Delete user account
+// ============================================
+router.delete('/delete-account', authMiddleware, async (req, res) => {
+    try {
+        const userId = req.user.userId;
+        const { password } = req.body;
+
+        if (!password) {
+            return res.status(400).json({ 
+                success: false, 
+                message: 'Password is required to delete account' 
+            });
+        }
+
+        const user = await User.findById(userId);
+        if (!user) {
+            return res.status(404).json({ success: false, message: 'User not found' });
+        }
+
+        // Verify password before deleting
+        const isMatch = await bcrypt.compare(password, user.passwordHash);
+        if (!isMatch) {
+            return res.status(401).json({ 
+                success: false, 
+                message: 'Password is incorrect' 
+            });
+        }
+
+        await User.findByIdAndDelete(userId);
+
+        res.status(200).json({ 
+            success: true, 
+            message: 'Account deleted successfully' 
+        });
+    } catch (error) {
+        console.error('Delete account error:', error.message);
         res.status(500).json({ success: false, message: 'Server error' });
     }
 });

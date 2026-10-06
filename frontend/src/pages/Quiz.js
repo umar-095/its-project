@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate, useBlocker } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
     FiPlay, FiZap, FiTarget, FiClock,
@@ -57,41 +57,94 @@ const Quiz = () => {
         textMuted: isDark ? '#64748B' : '#94A3B8',
     };
 
-    // Block navigation when quiz is in progress
-    const blocker = useBlocker(
-        ({ currentLocation, nextLocation }) => {
-            return quizStarted && !quizFinished && 
-                   currentLocation.pathname !== nextLocation.pathname;
-        }
-    );
-
-    // Handle blocked navigation
+    // ============================================================
+    // CUSTOM NAVIGATION BLOCKER - Replaces useBlocker
+    // ============================================================
     useEffect(() => {
-        if (blocker.state === 'blocked') {
-            setShowNavConfirm(true);
-            setPendingNavigation(blocker);
-        }
-    }, [blocker]);
+        // Handle browser refresh/close
+        const handleBeforeUnload = (e) => {
+            if (quizStarted && !quizFinished && responses.length > 0) {
+                e.preventDefault();
+                e.returnValue = 'You have unfinished quiz progress. Are you sure you want to leave?';
+                return e.returnValue;
+            }
+        };
 
-    // Handle navigation confirmation
-    const confirmNavigation = () => {
-        setShowNavConfirm(false);
-        if (pendingNavigation) {
-            // Clean up timer
-            if (timerInterval) clearInterval(timerInterval);
-            // Navigate without saving
-            pendingNavigation.proceed();
-            setPendingNavigation(null);
-        }
-    };
+        // Handle internal navigation
+        const handlePopState = (e) => {
+            if (quizStarted && !quizFinished && responses.length > 0) {
+                const confirmLeave = window.confirm(
+                    '⚠️ You have unfinished quiz progress. Your answers will be lost if you leave. Are you sure you want to continue?'
+                );
+                if (!confirmLeave) {
+                    // Push state back to prevent navigation
+                    window.history.pushState(null, '', window.location.pathname);
+                }
+            }
+        };
 
-    const cancelNavigation = () => {
-        setShowNavConfirm(false);
-        if (pendingNavigation) {
-            pendingNavigation.reset();
-            setPendingNavigation(null);
-        }
-    };
+        // Save original pushState and replaceState
+        const originalPushState = window.history.pushState;
+        const originalReplaceState = window.history.replaceState;
+
+        // Override pushState to intercept navigation attempts
+        window.history.pushState = function (...args) {
+            if (quizStarted && !quizFinished && responses.length > 0) {
+                const confirmLeave = window.confirm(
+                    '⚠️ You have unfinished quiz progress. Your answers will be lost if you leave. Are you sure you want to continue?'
+                );
+                if (!confirmLeave) {
+                    return;
+                }
+            }
+            originalPushState.apply(window.history, args);
+            window.dispatchEvent(new Event('popstate'));
+        };
+
+        window.history.replaceState = function (...args) {
+            if (quizStarted && !quizFinished && responses.length > 0) {
+                const confirmLeave = window.confirm(
+                    '⚠️ You have unfinished quiz progress. Your answers will be lost if you leave. Are you sure you want to continue?'
+                );
+                if (!confirmLeave) {
+                    return;
+                }
+            }
+            originalReplaceState.apply(window.history, args);
+            window.dispatchEvent(new Event('popstate'));
+        };
+
+        window.addEventListener('beforeunload', handleBeforeUnload);
+        window.addEventListener('popstate', handlePopState);
+
+        // Also intercept link clicks inside the app
+        const handleLinkClick = (e) => {
+            const target = e.target.closest('a');
+            if (target && target.href && target.href.startsWith(window.location.origin)) {
+                if (quizStarted && !quizFinished && responses.length > 0) {
+                    const confirmLeave = window.confirm(
+                        '⚠️ You have unfinished quiz progress. Your answers will be lost if you leave. Are you sure you want to continue?'
+                    );
+                    if (!confirmLeave) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        return false;
+                    }
+                }
+            }
+        };
+
+        document.addEventListener('click', handleLinkClick);
+
+        // Cleanup
+        return () => {
+            window.removeEventListener('beforeunload', handleBeforeUnload);
+            window.removeEventListener('popstate', handlePopState);
+            document.removeEventListener('click', handleLinkClick);
+            window.history.pushState = originalPushState;
+            window.history.replaceState = originalReplaceState;
+        };
+    }, [quizStarted, quizFinished, responses]);
 
     // Fetch settings on mount to get maxQuestions
     useEffect(() => {
@@ -619,7 +672,7 @@ const Quiz = () => {
                                     <br />
                                     {responses.length === 0 ? (
                                         <span style={{ color: colors.gold, fontWeight: 600 }}>
-                                            ℹ️ You haven\'t answered any questions yet. No progress will be saved.
+                                            ℹ️ You haven't answered any questions yet. No progress will be saved.
                                         </span>
                                     ) : (
                                         <span style={{ color: colors.gold, fontWeight: 600 }}>
@@ -666,111 +719,6 @@ const Quiz = () => {
                                     }}
                                 >
                                     {responses.length === 0 ? 'Yes, Exit' : 'Yes, Exit & Show Results'}
-                                </motion.button>
-                            </div>
-                        </motion.div>
-                    </motion.div>
-                )}
-            </AnimatePresence>
-
-            {/* Navigation Blocking Modal */}
-            <AnimatePresence>
-                {showNavConfirm && (
-                    <motion.div
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        exit={{ opacity: 0 }}
-                        style={{
-                            position: 'fixed',
-                            inset: 0,
-                            background: 'rgba(0,0,0,0.7)',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            zIndex: 1000,
-                            padding: '20px',
-                        }}
-                    >
-                        <motion.div
-                            initial={{ scale: 0.9, y: 20 }}
-                            animate={{ scale: 1, y: 0 }}
-                            exit={{ scale: 0.9, y: 20 }}
-                            style={{
-                                background: colors.surface,
-                                borderRadius: '20px',
-                                padding: '32px',
-                                maxWidth: '440px',
-                                width: '100%',
-                            }}
-                        >
-                            <div style={{ textAlign: 'center', marginBottom: '20px' }}>
-                                <div style={{
-                                    width: '64px', height: '64px',
-                                    borderRadius: '50%',
-                                    background: `${colors.warning}20`,
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    margin: '0 auto 16px',
-                                    fontSize: '32px',
-                                }}>
-                                    <FiAlertTriangle color={colors.warning} />
-                                </div>
-                                <h3 style={{ fontSize: '20px', fontWeight: 700, color: colors.text, marginBottom: '8px' }}>
-                                    Leave Quiz?
-                                </h3>
-                                <p style={{ fontSize: '14px', color: colors.textSecondary, lineHeight: 1.6 }}>
-                                    You are currently taking a quiz.
-                                    <br />
-                                    {responses.length === 0 ? (
-                                        <span style={{ color: colors.gold, fontWeight: 600 }}>
-                                            ℹ️ You haven\'t answered any questions yet. Your progress will be lost.
-                                        </span>
-                                    ) : (
-                                        <span style={{ color: colors.gold, fontWeight: 600 }}>
-                                            ⚠️ Your progress will be lost if you leave now.
-                                        </span>
-                                    )}
-                                </p>
-                            </div>
-                            <div style={{ display: 'flex', gap: '10px' }}>
-                                <motion.button
-                                    whileHover={{ scale: 1.02 }}
-                                    whileTap={{ scale: 0.98 }}
-                                    onClick={cancelNavigation}
-                                    style={{
-                                        flex: 1,
-                                        padding: '12px',
-                                        background: colors.bg,
-                                        color: colors.text,
-                                        border: `1px solid ${colors.border}`,
-                                        borderRadius: '10px',
-                                        fontSize: '14px',
-                                        fontWeight: 600,
-                                        cursor: 'pointer',
-                                        fontFamily: "'Inter', sans-serif",
-                                    }}
-                                >
-                                    Continue Quiz
-                                </motion.button>
-                                <motion.button
-                                    whileHover={{ scale: 1.02 }}
-                                    whileTap={{ scale: 0.98 }}
-                                    onClick={confirmNavigation}
-                                    style={{
-                                        flex: 1,
-                                        padding: '12px',
-                                        background: colors.rose,
-                                        color: '#FFFFFF',
-                                        border: 'none',
-                                        borderRadius: '10px',
-                                        fontSize: '14px',
-                                        fontWeight: 600,
-                                        cursor: 'pointer',
-                                        fontFamily: "'Inter', sans-serif",
-                                    }}
-                                >
-                                    Yes, Leave
                                 </motion.button>
                             </div>
                         </motion.div>

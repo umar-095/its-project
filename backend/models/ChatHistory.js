@@ -1,0 +1,51 @@
+const mongoose = require('mongoose');
+
+const messageSchema = new mongoose.Schema({
+    role: {
+        type: String,
+        enum: ['user', 'assistant'],
+        required: true
+    },
+    content: {
+        type: String,
+        required: true
+    },
+    timestamp: {
+        type: Date,
+        default: Date.now
+    },
+});
+
+const chatHistorySchema = new mongoose.Schema({
+    userId: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'User',
+        required: true,
+        index: true
+    },
+    title: {
+        type: String,
+        default: 'New Chat'
+    },
+    messages: [messageSchema],
+    isPinned: {
+        type: Boolean,
+        default: false
+    },
+    isBookmarked: {
+        type: Boolean,
+        default: false
+    },
+    createdAt: {
+        type: Date,
+        default: Date.now
+    },
+    updatedAt: {
+        type: Date,
+        default: Date.now
+    }
+});
+
+chatHistorySchema.index({ userId: 1, isPinned: -1, updatedAt: -1 });
+
+module.exports = mongoose.model('ChatHistory', chatHistorySchema);

@@ -8,7 +8,7 @@ import {
     FiHelpCircle, FiChevronDown, FiMail, FiMapPin,
     FiShield, FiLayers, FiMonitor, FiGlobe,
     FiSend, FiMessageSquare, FiCheckCircle, FiClock,
-    FiUser, FiRefreshCw, FiDroplet, FiGrid, FiPhone
+    FiUser, FiRefreshCw, FiPhone, FiTrendingDown
 } from 'react-icons/fi';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
@@ -20,16 +20,17 @@ import { toast } from 'react-toastify';
 import { settingsAPI } from '../services/api';
 
 const Dashboard = () => {
+    const { user } = useAuth();
     const { theme } = useTheme();
     const navigate = useNavigate();
-    const howItWorksRef = useRef(null);
     const [stats, setStats] = useState(null);
+    const [loading, setLoading] = useState(true);
     const [openFaq, setOpenFaq] = useState(null);
     const [feedbacks, setFeedbacks] = useState([]);
     const [feedbackForm, setFeedbackForm] = useState({ rating: 5, message: '' });
     const [submitting, setSubmitting] = useState(false);
     const [settings, setSettings] = useState({ enableFeedback: true, enableNotifications: true });
-    
+
     useEffect(() => {
         const fetchSettings = async () => {
             try {
@@ -43,7 +44,7 @@ const Dashboard = () => {
         };
         fetchSettings();
     }, []);
-    
+
     const isDark = theme === 'dark';
 
     useEffect(() => {
@@ -52,10 +53,16 @@ const Dashboard = () => {
     }, []);
 
     const fetchData = async () => {
+        setLoading(true);
         try {
             const response = await progressAPI.getProgress();
-            setStats(response.data.data);
+            if (response.data.success) {
+                setStats(response.data.data);
+            }
         } catch (error) { console.log('Loading...'); }
+        finally {
+            setLoading(false);
+        }
     };
 
     const fetchFeedbacks = async () => {
@@ -83,12 +90,44 @@ const Dashboard = () => {
         }
     };
 
-    // Scroll to How It Works section
-    const scrollToHowItWorks = () => {
-        if (howItWorksRef.current) {
-            howItWorksRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    // ============================================================
+    // PERSONALIZED GREETING
+    // ============================================================
+    const getGreeting = () => {
+        const hour = new Date().getHours();
+        const name = user?.name?.split(' ')[0] || 'Student';
+        if (hour < 12) return `Good morning, ${name}! `;
+        if (hour < 17) return `Good afternoon, ${name}! `;
+        if (hour < 21) return `Good evening, ${name}! `;
+        return `Good night, ${name}! `;
+    };
+
+    // ============================================================
+    // WEAK TOPICS - Based on actual quiz performance
+    // ============================================================
+    const getWeakTopics = () => {
+        if (!stats || !stats.topicPerformance) return [];
+        const weak = stats.topicPerformance
+            .filter(t => t.accuracy < 50)
+            .sort((a, b) => a.accuracy - b.accuracy)
+            .slice(0, 4);
+        return weak.length > 0 ? weak : [];
+    };
+
+    // ============================================================
+    // RECOMMENDATION NAVIGATION - Based on quiz attempts
+    // ============================================================
+    const handleRecommendationClick = () => {
+        const attempts = stats?.attempts || [];
+        if (attempts.length === 0) {
+            navigate('/quiz');
+        } else {
+            navigate('/recommendations');
         }
     };
+
+    const weakTopics = getWeakTopics();
+    const hasAttempts = (stats?.attempts?.length || 0) > 0;
 
     const badgeConfig = {
         'Beginner': { bg: '#ECFDF5', color: '#059669', border: '#A7F3D0', icon: '🌱', label: 'Beginner' },
@@ -103,91 +142,7 @@ const Dashboard = () => {
         { icon: <FiTarget size={20} />, label: 'Total Quizzes', value: stats?.totalQuizzes || 0, color: '#2563EB', bg: '#EFF6FF' },
         { icon: <FiStar size={20} />, label: 'Average Score', value: `${stats?.averageScore || 0}%`, color: '#D97706', bg: '#FFFBEB' },
         { icon: <FiAward size={20} />, label: 'Current Badge', value: currentBadge, color: badge.color, bg: badge.bg },
-        { icon: <FiArrowRight size={20} />, label: 'Highest Score', value: `${stats?.highestScore || 0}%`, color: '#059669', bg: '#ECFDF5' },
-    ];
-
-    // Enhanced Features with better descriptions
-    const features = [
-        { icon: <FiCpu size={24} />, title: 'AI Synthesis Clone™', desc: 'Real-time personalized explanations that adapt to your learning style', color: '#2563EB', gradient: 'linear-gradient(135deg, #2563EB, #1D4ED8)' },
-        { icon: <FiActivity size={24} />, title: 'Adaptive Quizzes', desc: 'Dynamic difficulty that grows with your skill level', color: '#0D9488', gradient: 'linear-gradient(135deg, #0D9488, #0F766E)' },
-        { icon: <FiHexagon size={24} />, title: 'Smart Recommendations', desc: 'AI-curated resources tailored to your learning needs', color: '#D97706', gradient: 'linear-gradient(135deg, #D97706, #B45309)' },
-        { icon: <FiBarChart2 size={24} />, title: 'Progress Analytics', desc: 'Visual insights to track your growth and mastery', color: '#7C3AED', gradient: 'linear-gradient(135deg, #7C3AED, #6D28D9)' },
-        { icon: <FiLayers size={24} />, title: 'Learning Paths', desc: 'Structured C++ curriculum from fundamentals to advanced', color: '#EC4899', gradient: 'linear-gradient(135deg, #EC4899, #DB2777)' },
-        { icon: <FiShield size={24} />, title: 'Secure & Private', desc: 'Your data is encrypted and never shared with third parties', color: '#059669', gradient: 'linear-gradient(135deg, #059669, #047857)' },
-    ];
-
-    // Enhanced How It Works with better visuals
-    const howItWorks = [
-        { 
-            step: '01', 
-            icon: <FiPlay size={28} />, 
-            title: 'Take Adaptive Quiz', 
-            desc: 'Start with a personalized quiz that adapts to your current skill level. Answer C++ questions that challenge you just right.',
-            details: [
-                '30 adaptive questions per quiz',
-                'Questions adjust difficulty in real-time',
-                'Coverage of multiple C++ concepts'
-            ],
-            color: '#2563EB',
-            gradient: 'linear-gradient(135deg, #2563EB20, #2563EB05)'
-        },
-        { 
-            step: '02', 
-            icon: <FiCpu size={28} />, 
-            title: 'AI Explains Everything', 
-            desc: 'Our AI Synthesis Clone™ provides instant, personalized explanations for every question - right when you need them.',
-            details: [
-                'Real-time explanation generation',
-                'Personalized to your learning style',
-                'Concept-based breakdowns'
-            ],
-            color: '#0D9488',
-            gradient: 'linear-gradient(135deg, #0D948820, #0D948805)'
-        },
-        { 
-            step: '03', 
-            icon: <FiBookOpen size={28} />, 
-            title: 'Get Curated Resources', 
-            desc: 'Based on your performance, ITS recommends the best resources to strengthen your weak areas.',
-            details: [
-                'AI-powered recommendations',
-                'Video tutorials and articles',
-                'Practice problems curated for you'
-            ],
-            color: '#D97706',
-            gradient: 'linear-gradient(135deg, #D9770620, #D9770605)'
-        },
-        { 
-            step: '04', 
-            icon: <FiTrendingUp size={28} />, 
-            title: 'Track Your Growth', 
-            desc: 'Visual analytics show your progress across topics, badges earned, and areas for improvement.',
-            details: [
-                'Topic-wise performance tracking',
-                'Badge progression system',
-                'Detailed quiz history'
-            ],
-            color: '#7C3AED',
-            gradient: 'linear-gradient(135deg, #7C3AED20, #7C3AED05)'
-        },
-    ];
-
-    // Premium Learning Benefits
-    const learningBenefits = [
-        { icon: <FiCheckCircle size={18} />, text: 'Learn at your own pace', color: '#2563EB' },
-        { icon: <FiClock size={18} />, text: 'Flexible learning schedule', color: '#0D9488' },
-        { icon: <FiUser size={18} />, text: 'Personalized learning experience', color: '#7C3AED' },
-        { icon: <FiActivity size={18} />, text: 'Accelerated skill development', color: '#D97706' },
-        { icon: <FiRefreshCw size={18} />, text: 'Continuous progress tracking', color: '#059669' },
-        { icon: <FiAward size={18} />, text: 'Earn badges and certifications', color: '#EC4899' },
-    ];
-
-    const faqs = [
-        { q: 'What is ITS?', a: 'ITS is an AI‑powered adaptive learning platform for C++ programming. It personalizes your education through intelligent quizzes, real‑time Synthesis Clone™ explanations, and smart recommendations tailored to your knowledge level.' },
-        { q: 'How does Synthesis Clone work?', a: 'Synthesis Clone™ uses machine learning (TensorFlow/PyTorch) to generate explanations based on your badge level, past mistakes, and learning style. It creates personalized definitions, worked examples, and problem‑solving strategies.' },
-        { q: 'Is my data secure?', a: 'Absolutely. All data is AES‑256 encrypted via HTTPS/TLS 1.3. Passwords are bcrypt‑hashed. We implement role‑based access control and never share your personal information with third parties.' },
-        { q: 'What C++ topics are covered?', a: 'ITS covers C++ fundamentals, OOP, data structures, and advanced concepts like pointers and memory management. The quiz bank has 30 adaptive questions across Beginner, Intermediate, and Advanced levels.' },
-        { q: 'How does adaptive difficulty work?', a: 'Our engine analyzes your cumulative score in real‑time. Above 80% moves you to Advanced questions, 50‑79% keeps Intermediate, and below 50% shifts to Beginner. Your final score determines your proficiency badge.' },
+        { icon: <FiTrendingUp size={20} />, label: 'Highest Score', value: `${stats?.highestScore || 0}%`, color: '#059669', bg: '#ECFDF5' },
     ];
 
     const colors = {
@@ -198,25 +153,37 @@ const Dashboard = () => {
         text: isDark ? '#E8EDF5' : '#1E293B',
         textSecondary: isDark ? '#8B9DC3' : '#64748B',
         textMuted: isDark ? '#5A6E8E' : '#94A3B8',
-        heroBg: isDark 
-            ? 'linear-gradient(135deg, #0F1D3A 0%, #141E33 50%, #0A0F1E 100%)' 
+        heroBg: isDark
+            ? 'linear-gradient(135deg, #0F1D3A 0%, #141E33 50%, #0A0F1E 100%)'
             : 'linear-gradient(135deg, #1E3A5F 0%, #2563EB 30%, #0D9488 70%, #7C3AED 100%)',
-        neonBlue: '#3B82F6',
-        neonTeal: '#14B8A6',
-        neonPurple: '#8B5CF6',
-        neonGold: '#F59E0B',
-        neonPink: '#EC4899',
         footerBg: isDark ? '#0D1525' : '#1E293B',
     };
 
+    if (loading) {
+        return (
+            <div style={{ minHeight: '100vh', background: colors.bg }}>
+                <Navbar />
+                <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '60vh' }}>
+                    <div style={{
+                        width: '50px', height: '50px',
+                        border: '4px solid rgba(37,99,235,0.1)',
+                        borderTop: '4px solid #2563EB',
+                        borderRadius: '50%',
+                        animation: 'spin 0.8s linear infinite',
+                    }} />
+                    <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
+                </div>
+            </div>
+        );
+    }
+
     return (
         <div style={{ minHeight: '100vh', background: colors.bg, transition: 'background 0.4s ease' }}>
-            
             <Navbar />
 
             <div style={{ maxWidth: '1280px', margin: '0 auto', padding: '28px 24px 48px' }}>
-                
-                {/* ========== HERO SECTION (UNCHANGED) ========== */}
+
+                {/* ========== HERO SECTION WITH PERSONALIZED GREETING ========== */}
                 <motion.div
                     initial={{ opacity: 0, y: 40 }}
                     animate={{ opacity: 1, y: 0 }}
@@ -224,13 +191,13 @@ const Dashboard = () => {
                     style={{
                         background: colors.heroBg,
                         borderRadius: '32px',
-                        padding: '56px 52px',
+                        padding: '26px 42px',
                         display: 'flex',
                         justifyContent: 'space-between',
                         alignItems: 'center',
                         flexWrap: 'wrap',
-                        gap: '40px',
-                        marginBottom: '32px',
+                        gap: '30px',
+                        marginBottom: '22px',
                         position: 'relative',
                         overflow: 'hidden',
                         border: `1px solid ${isDark ? 'rgba(59,130,246,0.2)' : 'rgba(255,255,255,0.1)'}`,
@@ -241,7 +208,18 @@ const Dashboard = () => {
                     <div style={{ position: 'absolute', bottom: '-80px', left: '10%', width: '300px', height: '300px', borderRadius: '50%', border: `2px solid ${isDark ? 'rgba(20,184,166,0.12)' : 'rgba(255,255,255,0.06)'}`, pointerEvents: 'none' }} />
 
                     <div style={{ flex: 1, minWidth: '300px', position: 'relative', zIndex: 1 }}>
-                        <h1 style={{ fontSize: '48px', fontWeight: 900, color: '#FFFFFF', marginBottom: '16px', lineHeight: 1.1, letterSpacing: '-1px' }}>
+                        {/* Personalized Greeting */}
+                        <div style={{
+                            fontSize: '18px',
+                            fontWeight: 500,
+                            color: 'rgba(255,255,255,0.85)',
+                            marginBottom: '8px',
+                            letterSpacing: '0.3px',
+                        }}>
+                            {getGreeting()}
+                        </div>
+
+                        <h1 style={{ fontSize: '40px', fontWeight: 900, color: '#FFFFFF', marginBottom: '10px', lineHeight: 1.1, letterSpacing: '-1px' }}>
                             Master C++ With<br />
                             <span style={{ background: 'linear-gradient(135deg, #FDE68A, #FBBF24, #F59E0B)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
                                 Your AI Tutor
@@ -267,7 +245,7 @@ const Dashboard = () => {
                             <motion.button
                                 whileHover={{ scale: 1.05 }}
                                 whileTap={{ scale: 0.95 }}
-                                onClick={scrollToHowItWorks}
+                                onClick={() => navigate('/progress')}
                                 style={{
                                     padding: '15px 30px',
                                     background: 'rgba(255,255,255,0.1)',
@@ -278,17 +256,16 @@ const Dashboard = () => {
                                     fontFamily: "'Inter', sans-serif",
                                 }}
                             >
-                                <FiMonitor size={20} /> How It Works
+                                <FiTrendingUp size={20} /> View Progress
                             </motion.button>
                         </div>
                     </div>
 
-                    {/* Hero Entity */}
                     <HeroEntity size={480} />
                 </motion.div>
 
-                {/* ========== ENHANCED STATS GRID ========== */}
-                <div style={{ marginBottom: '40px' }}>
+                {/* ========== PROGRESS OVERVIEW ========== */}
+                <div style={{ marginBottom: '32px' }}>
                     <motion.div
                         initial={{ opacity: 0, y: 20 }}
                         animate={{ opacity: 1, y: 0 }}
@@ -298,6 +275,8 @@ const Dashboard = () => {
                             justifyContent: 'space-between',
                             alignItems: 'center',
                             marginBottom: '18px',
+                            flexWrap: 'wrap',
+                            gap: '12px',
                         }}
                     >
                         <div>
@@ -308,44 +287,40 @@ const Dashboard = () => {
                                 Track your learning journey at a glance
                             </p>
                         </div>
+                        {/* FIXED: View Full Progress button - no transparency on hover */}
                         <motion.button
-                            whileHover={{ scale: 1.05 }}
+                            whileHover={{ 
+                                scale: 1.05, 
+                                y: -2,
+                                boxShadow: '0 8px 25px rgba(37,99,235,0.35)'
+                            }}
                             whileTap={{ scale: 0.95 }}
                             onClick={() => navigate('/progress')}
                             style={{
-                                padding: '8px 20px',
-                                background: 'none',
-                                color: colors.primary,
-                                border: `1px solid ${colors.border}`,
-                                borderRadius: '10px',
-                                fontSize: '13px',
+                                padding: '10px 22px',
+                                background: 'linear-gradient(135deg, #2563EB, #0D9488)',
+                                color: '#FFFFFF',
+                                border: 'none',
+                                borderRadius: '12px',
+                                fontSize: '14px',
                                 fontWeight: 600,
                                 cursor: 'pointer',
                                 fontFamily: "'Inter', sans-serif",
                                 display: 'flex',
                                 alignItems: 'center',
-                                gap: '6px',
+                                gap: '8px',
                                 transition: 'all 0.3s ease',
-                            }}
-                            onMouseEnter={(e) => {
-                                e.target.style.background = colors.primary;
-                                e.target.style.color = '#FFFFFF';
-                                e.target.style.borderColor = colors.primary;
-                            }}
-                            onMouseLeave={(e) => {
-                                e.target.style.background = 'none';
-                                e.target.style.color = colors.primary;
-                                e.target.style.borderColor = colors.border;
+                                boxShadow: '0 4px 15px rgba(37,99,235,0.25)',
                             }}
                         >
-                            View Full Progress <FiArrowRight size={14} />
+                            View Full Progress <FiArrowRight size={16} />
                         </motion.button>
                     </motion.div>
 
                     <motion.div
                         initial={{ opacity: 0, y: 30 }}
                         animate={{ opacity: 1, y: 0 }}
-                        transition={{ delay: 0.25 }}
+                        transition={{ delay: 0.2 }}
                         style={{
                             display: 'grid',
                             gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
@@ -409,569 +384,190 @@ const Dashboard = () => {
                     </motion.div>
                 </div>
 
-                {/* ========== ENHANCED HOW IT WORKS SECTION ========== */}
+                {/* ========== WEAK TOPICS ========== */}
                 <motion.div
-                    ref={howItWorksRef}
-                    initial={{ opacity: 0, y: 30 }}
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: 0.25 }}
+                    style={{
+                        background: colors.surface,
+                        borderRadius: '20px',
+                        padding: '24px',
+                        border: `1px solid ${colors.border}`,
+                        marginBottom: '24px',
+                    }}
+                >
+                    <h3 style={{ fontSize: '16px', fontWeight: 700, color: colors.text, marginBottom: '14px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        <FiTrendingDown size={18} color={colors.rose} /> Weak Topics
+                    </h3>
+                    {weakTopics.length > 0 ? (
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                            {weakTopics.map((topic, i) => (
+                                <div key={i} style={{
+                                    padding: '8px 16px',
+                                    borderRadius: '12px',
+                                    background: isDark ? 'rgba(239,68,68,0.15)' : '#FEF2F2',
+                                    border: '1px solid rgba(239,68,68,0.2)',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    gap: '8px',
+                                }}>
+                                    <span style={{ fontSize: '13px', fontWeight: 500, color: colors.text, textTransform: 'capitalize' }}>
+                                        {topic.concept || 'General'}
+                                    </span>
+                                    <span style={{ fontSize: '12px', fontWeight: 600, color: '#EF4444' }}>
+                                        {topic.accuracy || 0}%
+                                    </span>
+                                </div>
+                            ))}
+                        </div>
+                    ) : (
+                        <p style={{ fontSize: '14px', color: colors.textMuted }}>
+                            {hasAttempts ? '🎉 No weak topics detected! Keep up the excellent work!' : 'Take your first quiz to discover your weak topics.'}
+                        </p>
+                    )}
+                </motion.div>
+
+                {/* ========== RECOMMENDATION CARD ========== */}
+                <motion.div
+                    initial={{ opacity: 0, y: 20 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: 0.3 }}
                     style={{
-                        background: colors.surfaceAlt,
-                        borderRadius: '28px',
-                        padding: '56px 40px',
+                        background: colors.surface,
+                        borderRadius: '20px',
+                        padding: '24px',
                         border: `1px solid ${colors.border}`,
-                        marginBottom: '40px',
-                        position: 'relative',
-                        overflow: 'hidden',
+                        marginBottom: '24px',
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        flexWrap: 'wrap',
+                        gap: '16px',
                     }}
                 >
-                    {/* Premium Decorative Elements */}
-                    <div style={{
-                        position: 'absolute',
-                        top: '-150px',
-                        right: '-150px',
-                        width: '400px',
-                        height: '400px',
-                        borderRadius: '50%',
-                        background: isDark ? 'rgba(59,130,246,0.04)' : 'rgba(59,130,246,0.06)',
-                        pointerEvents: 'none',
-                    }} />
-                    <div style={{
-                        position: 'absolute',
-                        bottom: '-120px',
-                        left: '-120px',
-                        width: '300px',
-                        height: '300px',
-                        borderRadius: '50%',
-                        background: isDark ? 'rgba(13,148,136,0.04)' : 'rgba(13,148,136,0.06)',
-                        pointerEvents: 'none',
-                    }} />
-                    <div style={{
-                        position: 'absolute',
-                        top: '50%',
-                        left: '50%',
-                        transform: 'translate(-50%, -50%)',
-                        width: '600px',
-                        height: '600px',
-                        borderRadius: '50%',
-                        border: `1px solid ${isDark ? 'rgba(59,130,246,0.05)' : 'rgba(59,130,246,0.08)'}`,
-                        pointerEvents: 'none',
-                    }} />
-
-                    <div style={{ position: 'relative', zIndex: 1 }}>
-                        {/* Section Header */}
-                        <motion.div
-                            initial={{ opacity: 0, y: 20 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            transition={{ delay: 0.1 }}
-                            style={{ textAlign: 'center', marginBottom: '48px' }}
-                        >
-                            <div style={{
-                                display: 'inline-block',
-                                padding: '6px 20px',
-                                borderRadius: '30px',
-                                fontSize: '12px',
-                                fontWeight: 600,
-                                background: isDark ? 'rgba(59,130,246,0.2)' : '#EFF6FF',
-                                color: colors.primary,
-                                marginBottom: '14px',
-                                letterSpacing: '0.8px',
-                                textTransform: 'uppercase',
-                            }}>
-                                🚀 Your Learning Journey
-                            </div>
-                            <h2 style={{
-                                fontSize: '32px',
-                                fontWeight: 800,
-                                color: colors.text,
-                                marginBottom: '12px',
-                                letterSpacing: '-0.5px',
-                            }}>
-                                How ITS Works
-                            </h2>
-                            <p style={{
-                                fontSize: '17px',
-                                color: colors.textSecondary,
-                                maxWidth: '600px',
-                                margin: '0 auto',
-                                lineHeight: 1.7,
-                            }}>
-                                Four simple steps to master C++ programming with AI-powered guidance
-                            </p>
-                        </motion.div>
-
-                        {/* Premium Steps Grid */}
-                        <div style={{
-                            display: 'grid',
-                            gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
-                            gap: '24px',
-                            marginBottom: '48px',
-                        }}>
-                            {howItWorks.map((step, i) => (
-                                <motion.div
-                                    key={i}
-                                    initial={{ opacity: 0, y: 30 }}
-                                    animate={{ opacity: 1, y: 0 }}
-                                    transition={{ delay: 0.1 * (i + 1) }}
-                                    whileHover={{ y: -8, boxShadow: `0 20px 50px ${step.color}25` }}
-                                    style={{
-                                        background: colors.surface,
-                                        borderRadius: '24px',
-                                        padding: '32px 28px',
-                                        border: `1px solid ${colors.border}`,
-                                        transition: 'all 0.4s ease',
-                                        position: 'relative',
-                                        overflow: 'hidden',
-                                    }}
-                                >
-                                    <div style={{
-                                        position: 'absolute',
-                                        top: '-60px',
-                                        right: '-60px',
-                                        width: '160px',
-                                        height: '160px',
-                                        borderRadius: '50%',
-                                        background: step.gradient,
-                                        pointerEvents: 'none',
-                                        opacity: 0.4,
-                                    }} />
-                                    <div style={{ position: 'relative', zIndex: 1 }}>
-                                        <div style={{
-                                            display: 'flex',
-                                            alignItems: 'center',
-                                            gap: '16px',
-                                            marginBottom: '16px',
-                                        }}>
-                                            <div style={{
-                                                width: '60px',
-                                                height: '60px',
-                                                borderRadius: '18px',
-                                                background: `${step.color}15`,
-                                                color: step.color,
-                                                display: 'flex',
-                                                alignItems: 'center',
-                                                justifyContent: 'center',
-                                                border: `2px solid ${step.color}25`,
-                                                flexShrink: 0,
-                                            }}>
-                                                {step.icon}
-                                            </div>
-                                            <div>
-                                                <span style={{
-                                                    fontSize: '11px',
-                                                    fontWeight: 700,
-                                                    color: step.color,
-                                                    background: `${step.color}12`,
-                                                    padding: '3px 14px',
-                                                    borderRadius: '30px',
-                                                    display: 'inline-block',
-                                                    letterSpacing: '0.5px',
-                                                }}>
-                                                    Step {step.step}
-                                                </span>
-                                                <h4 style={{
-                                                    fontSize: '18px',
-                                                    fontWeight: 700,
-                                                    color: colors.text,
-                                                    marginTop: '6px',
-                                                }}>
-                                                    {step.title}
-                                                </h4>
-                                            </div>
-                                        </div>
-
-                                        <p style={{
-                                            fontSize: '14px',
-                                            color: colors.textSecondary,
-                                            lineHeight: 1.7,
-                                            marginBottom: '16px',
-                                        }}>
-                                            {step.desc}
-                                        </p>
-
-                                        <div style={{
-                                            display: 'flex',
-                                            flexDirection: 'column',
-                                            gap: '6px',
-                                        }}>
-                                            {step.details.map((detail, idx) => (
-                                                <div key={idx} style={{
-                                                    display: 'flex',
-                                                    alignItems: 'center',
-                                                    gap: '10px',
-                                                    fontSize: '13px',
-                                                    color: colors.textSecondary,
-                                                    padding: '4px 0',
-                                                }}>
-                                                    <span style={{
-                                                        color: step.color,
-                                                        fontSize: '16px',
-                                                        fontWeight: 300,
-                                                    }}>✦</span>
-                                                    {detail}
-                                                </div>
-                                            ))}
-                                        </div>
-                                    </div>
-                                </motion.div>
-                            ))}
-                        </div>
-
-                        {/* Premium Benefits Section */}
-                        <motion.div
-                            initial={{ opacity: 0, y: 20 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            transition={{ delay: 0.5 }}
-                            style={{
-                                background: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.02)',
-                                borderRadius: '20px',
-                                padding: '28px 32px',
-                                border: `1px solid ${colors.border}`,
-                                marginBottom: '32px',
-                            }}
-                        >
-                            <h4 style={{
-                                fontSize: '15px',
-                                fontWeight: 700,
-                                color: colors.text,
-                                marginBottom: '18px',
-                                textAlign: 'center',
-                                letterSpacing: '0.3px',
-                            }}>
-                                ✨ Why Students Love ITS
-                            </h4>
-                            <div style={{
-                                display: 'grid',
-                                gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))',
-                                gap: '10px',
-                            }}>
-                                {learningBenefits.map((benefit, idx) => (
-                                    <div key={idx} style={{
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        gap: '10px',
-                                        fontSize: '13px',
-                                        color: colors.textSecondary,
-                                        padding: '10px 14px',
-                                        borderRadius: '12px',
-                                        background: colors.surface,
-                                        border: `1px solid ${colors.border}`,
-                                        transition: 'all 0.3s ease',
-                                        cursor: 'default',
-                                    }}
-                                    onMouseEnter={(e) => {
-                                        e.currentTarget.style.borderColor = benefit.color;
-                                        e.currentTarget.style.boxShadow = `0 4px 15px ${benefit.color}15`;
-                                    }}
-                                    onMouseLeave={(e) => {
-                                        e.currentTarget.style.borderColor = colors.border;
-                                        e.currentTarget.style.boxShadow = 'none';
-                                    }}>
-                                        <span style={{ color: benefit.color }}>{benefit.icon}</span>
-                                        {benefit.text}
-                                    </div>
-                                ))}
-                            </div>
-                        </motion.div>
-
-                        {/* Premium Call to Action */}
-                        <motion.div
-                            initial={{ opacity: 0, y: 20 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            transition={{ delay: 0.6 }}
-                            style={{
-                                textAlign: 'center',
-                                paddingTop: '32px',
-                                borderTop: `1px solid ${colors.border}`,
-                            }}
-                        >
-                            <p style={{
-                                fontSize: '16px',
-                                color: colors.textSecondary,
-                                marginBottom: '16px',
-                                fontWeight: 500,
-                            }}>
-                                Ready to start your C++ learning journey?
-                            </p>
-                            <motion.button
-                                whileHover={{ scale: 1.06, boxShadow: '0 20px 50px rgba(37,99,235,0.35)' }}
-                                whileTap={{ scale: 0.95 }}
-                                onClick={() => navigate('/quiz')}
-                                style={{
-                                    padding: '16px 48px',
-                                    background: 'linear-gradient(135deg, #2563EB, #0D9488)',
-                                    color: '#FFFFFF',
-                                    border: 'none',
-                                    borderRadius: '16px',
-                                    fontSize: '17px',
-                                    fontWeight: 700,
-                                    cursor: 'pointer',
-                                    fontFamily: "'Inter', sans-serif",
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    gap: '12px',
-                                    boxShadow: '0 8px 30px rgba(37,99,235,0.25)',
-                                    transition: 'all 0.3s ease',
-                                }}
-                            >
-                                <FiZap size={22} /> Start Learning Now
-                            </motion.button>
-                        </motion.div>
+                    <div>
+                        <h3 style={{ fontSize: '16px', fontWeight: 700, color: colors.text, display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
+                            <FiZap size={18} color={colors.gold} /> Recommendation
+                        </h3>
+                        <p style={{ fontSize: '14px', color: colors.textSecondary }}>
+                            {hasAttempts 
+                                ? 'Get personalized learning recommendations based on your performance.'
+                                : 'Take your first quiz to get personalized recommendations.'}
+                        </p>
                     </div>
-                </motion.div>
-
-                {/* ========== VIEW PROGRESS & ACTIVITY LINKS ========== */}
-                <motion.div 
-                    initial={{ opacity: 0, y: 20 }} 
-                    animate={{ opacity: 1, y: 0 }} 
-                    transition={{ delay: 0.35 }}
-                    style={{ 
-                        display: 'grid', 
-                        gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', 
-                        gap: '24px', 
-                        marginBottom: '40px' 
-                    }}
-                >
-                    {/* Topic Performance Card - Premium */}
-                    <motion.div 
-                        whileHover={{ y: -8, boxShadow: '0 20px 50px rgba(13,148,136,0.25)' }}
-                        onClick={() => navigate('/progress')}
-                        style={{ 
-                            background: `linear-gradient(135deg, ${isDark ? '#0D948820' : '#F0FDFA'}, ${colors.surface})`, 
-                            borderRadius: '24px', 
-                            padding: '36px 32px', 
-                            border: `1px solid ${colors.border}`, 
-                            cursor: 'pointer', 
-                            transition: 'all 0.4s ease', 
-                            textAlign: 'center',
-                            position: 'relative',
-                            overflow: 'hidden',
+                    <motion.button
+                        whileHover={{ scale: 1.05, boxShadow: `0 8px 25px rgba(37,99,235,0.35)` }}
+                        whileTap={{ scale: 0.95 }}
+                        onClick={handleRecommendationClick}
+                        style={{
+                            padding: '12px 26px',
+                            background: 'linear-gradient(135deg, #2563EB, #0D9488)',
+                            color: '#FFFFFF',
+                            border: 'none',
+                            borderRadius: '12px',
+                            fontSize: '14px',
+                            fontWeight: 600,
+                            cursor: 'pointer',
+                            fontFamily: "'Inter', sans-serif",
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '8px',
+                            boxShadow: '0 4px 15px rgba(37,99,235,0.25)',
+                            transition: 'all 0.3s ease',
                         }}
                     >
-                        <div style={{
-                            position: 'absolute',
-                            top: '-80px',
-                            right: '-80px',
-                            width: '200px',
-                            height: '200px',
-                            borderRadius: '50%',
-                            background: 'rgba(13,148,136,0.06)',
-                            pointerEvents: 'none',
-                        }} />
-                        <div style={{ 
-                            width: '64px', 
-                            height: '64px', 
-                            borderRadius: '18px', 
-                            background: 'rgba(13,148,136,0.15)', 
-                            color: '#0D9488', 
-                            display: 'flex', 
-                            alignItems: 'center', 
-                            justifyContent: 'center', 
-                            margin: '0 auto 18px',
-                            border: `1px solid rgba(13,148,136,0.2)`,
-                            position: 'relative',
-                            zIndex: 1,
-                        }}>
-                            <FiBarChart2 size={30} />
-                        </div>
-                        <h3 style={{ fontSize: '20px', fontWeight: 700, color: colors.text, marginBottom: '10px', position: 'relative', zIndex: 1 }}>
-                            Topic Performance
-                        </h3>
-                        <p style={{ fontSize: '14px', color: colors.textSecondary, marginBottom: '20px', lineHeight: 1.6, position: 'relative', zIndex: 1 }}>
-                            Track your mastery across different C++ concepts. See which topics you excel at and where you need more practice.
-                        </p>
-                        <span style={{ 
-                            fontSize: '13px', 
-                            fontWeight: 600, 
-                            color: '#0D9488', 
-                            display: 'flex', 
-                            alignItems: 'center', 
-                            justifyContent: 'center', 
-                            gap: '8px',
-                            position: 'relative',
-                            zIndex: 1,
-                        }}>
-                            View Details <FiArrowRight size={16} />
-                        </span>
-                    </motion.div>
+                        {hasAttempts ? 'View Recommendations' : 'Start First Quiz'} <FiArrowRight size={16} />
+                    </motion.button>
+                </motion.div>
 
-                    {/* Recent Activity Card - Premium */}
-                    <motion.div 
-                        whileHover={{ y: -8, boxShadow: '0 20px 50px rgba(217,119,6,0.25)' }}
-                        onClick={() => navigate('/progress')}
-                        style={{ 
-                            background: `linear-gradient(135deg, ${isDark ? '#D9770620' : '#FFFBEB'}, ${colors.surface})`, 
-                            borderRadius: '24px', 
-                            padding: '36px 32px', 
-                            border: `1px solid ${colors.border}`, 
-                            cursor: 'pointer', 
-                            transition: 'all 0.4s ease', 
-                            textAlign: 'center',
-                            position: 'relative',
-                            overflow: 'hidden',
+                {/* ========== RECENT ACTIVITY ========== */}
+                {hasAttempts && stats?.attempts && stats.attempts.length > 0 && (
+                    <motion.div
+                        initial={{ opacity: 0, y: 20 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ delay: 0.35 }}
+                        style={{
+                            background: colors.surface,
+                            borderRadius: '20px',
+                            padding: '24px',
+                            border: `1px solid ${colors.border}`,
+                            marginBottom: '24px',
                         }}
                     >
-                        <div style={{
-                            position: 'absolute',
-                            top: '-80px',
-                            right: '-80px',
-                            width: '200px',
-                            height: '200px',
-                            borderRadius: '50%',
-                            background: 'rgba(217,119,6,0.06)',
-                            pointerEvents: 'none',
-                        }} />
-                        <div style={{ 
-                            width: '64px', 
-                            height: '64px', 
-                            borderRadius: '18px', 
-                            background: 'rgba(217,119,6,0.15)', 
-                            color: '#D97706', 
-                            display: 'flex', 
-                            alignItems: 'center', 
-                            justifyContent: 'center', 
-                            margin: '0 auto 18px',
-                            border: `1px solid rgba(217,119,6,0.2)`,
-                            position: 'relative',
-                            zIndex: 1,
-                        }}>
-                            <FiCalendar size={30} />
-                        </div>
-                        <h3 style={{ fontSize: '20px', fontWeight: 700, color: colors.text, marginBottom: '10px', position: 'relative', zIndex: 1 }}>
-                            Recent Quiz Activity
+                        <h3 style={{ fontSize: '16px', fontWeight: 700, color: colors.text, marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                            <FiClock size={18} color={colors.gold} /> Recent Activity
                         </h3>
-                        <p style={{ fontSize: '14px', color: colors.textSecondary, marginBottom: '20px', lineHeight: 1.6, position: 'relative', zIndex: 1 }}>
-                            Review your quiz history, scores, and badges. Monitor your learning progress over time.
-                        </p>
-                        <span style={{ 
-                            fontSize: '13px', 
-                            fontWeight: 600, 
-                            color: '#D97706', 
-                            display: 'flex', 
-                            alignItems: 'center', 
-                            justifyContent: 'center', 
-                            gap: '8px',
-                            position: 'relative',
-                            zIndex: 1,
-                        }}>
-                            View History <FiArrowRight size={16} />
-                        </span>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                            {stats.attempts.slice(0, 4).map((attempt, i) => {
+                                const attemptBadge = badgeConfig[attempt.badgeEarned] || badgeConfig['Beginner'];
+                                return (
+                                    <motion.div
+                                        key={i}
+                                        whileHover={{ x: 4 }}
+                                        onClick={() => navigate('/progress')}
+                                        style={{
+                                            display: 'flex', alignItems: 'center', gap: '14px',
+                                            padding: '12px 14px', borderRadius: '12px',
+                                            background: isDark ? 'rgba(255,255,255,0.02)' : '#F8FAFC',
+                                            border: `1px solid ${colors.border}`,
+                                            cursor: 'pointer', transition: 'all 0.3s ease',
+                                        }}
+                                    >
+                                        <div style={{
+                                            width: '40px', height: '40px', borderRadius: '12px',
+                                            background: attemptBadge.bg, display: 'flex',
+                                            alignItems: 'center', justifyContent: 'center',
+                                            fontSize: '18px', flexShrink: 0,
+                                        }}>
+                                            {attemptBadge.icon}
+                                        </div>
+                                        <div style={{ flex: 1 }}>
+                                            <p style={{ fontSize: '14px', fontWeight: 600, color: colors.text }}>
+                                                Score: {attempt.score}%
+                                            </p>
+                                            <p style={{ fontSize: '11px', color: colors.textMuted, marginTop: '2px' }}>
+                                                {attempt.correctAnswers}/{attempt.totalQuestions} correct • 
+                                                {new Date(attempt.completedAt).toLocaleDateString('en-US', {
+                                                    month: 'short', day: 'numeric', year: 'numeric'
+                                                })}
+                                            </p>
+                                        </div>
+                                        <FiArrowRight size={16} color={colors.textMuted} />
+                                    </motion.div>
+                                );
+                            })}
+                        </div>
                     </motion.div>
-                </motion.div>
+                )}
 
-                {/* ========== AI FEATURES - Premium Grid ========== */}
-                <motion.div
-                    initial={{ opacity: 0, y: 30 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: 0.5 }}
-                    style={{
-                        background: colors.surfaceAlt,
-                        borderRadius: '28px',
-                        padding: '40px 32px',
-                        border: `1px solid ${colors.border}`,
-                        marginBottom: '40px',
-                        position: 'relative',
-                        overflow: 'hidden',
-                    }}
-                >
-                    <div style={{
-                        position: 'absolute',
-                        top: '-100px',
-                        right: '-100px',
-                        width: '300px',
-                        height: '300px',
-                        borderRadius: '50%',
-                        background: isDark ? 'rgba(124,58,237,0.04)' : 'rgba(124,58,237,0.06)',
-                        pointerEvents: 'none',
-                    }} />
-                    
-                    <div style={{ position: 'relative', zIndex: 1 }}>
-                        <div style={{ textAlign: 'center', marginBottom: '28px' }}>
-                            <h3 style={{ fontSize: '24px', fontWeight: 800, color: colors.text, marginBottom: '6px' }}>
-                                🤖 AI‑Powered Features
-                            </h3>
-                            <p style={{ fontSize: '14px', color: colors.textSecondary }}>
-                                Intelligent technology that adapts to your learning style
-                            </p>
-                        </div>
-                        
-                        <div style={{ 
-                            display: 'grid', 
-                            gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', 
-                            gap: '16px' 
-                        }}>
-                            {features.map((feat, i) => (
-                                <motion.div 
-                                    key={i} 
-                                    whileHover={{ y: -4, boxShadow: `0 12px 35px ${feat.color}20` }}
-                                    style={{ 
-                                        background: colors.surface, 
-                                        borderRadius: '18px', 
-                                        padding: '22px 20px', 
-                                        border: `1px solid ${colors.border}`, 
-                                        display: 'flex', 
-                                        alignItems: 'flex-start', 
-                                        gap: '16px', 
-                                        cursor: 'default', 
-                                        transition: 'all 0.3s ease',
-                                    }}
-                                >
-                                    <div style={{ 
-                                        width: '48px', 
-                                        height: '48px', 
-                                        borderRadius: '14px', 
-                                        background: `${feat.color}12`, 
-                                        color: feat.color, 
-                                        display: 'flex', 
-                                        alignItems: 'center', 
-                                        justifyContent: 'center', 
-                                        flexShrink: 0, 
-                                        border: `1px solid ${feat.color}20`,
-                                    }}>
-                                        {feat.icon}
-                                    </div>
-                                    <div>
-                                        <h4 style={{ fontSize: '15px', fontWeight: 700, color: colors.text, marginBottom: '4px' }}>
-                                            {feat.title}
-                                        </h4>
-                                        <p style={{ fontSize: '12px', color: colors.textSecondary, lineHeight: 1.5 }}>
-                                            {feat.desc}
-                                        </p>
-                                    </div>
-                                </motion.div>
-                            ))}
-                        </div>
-                    </div>
-                </motion.div>
-
-                {/* ========== FEEDBACK & FAQ - Two Column Layout ========== */}
-                <div style={{ 
-                    display: 'grid', 
-                    gridTemplateColumns: 'repeat(auto-fit, minmax(400px, 1fr))', 
+                {/* ========== FEEDBACK & FAQ ========== */}
+                <div style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(400px, 1fr))',
                     gap: '24px',
                     marginBottom: '40px',
                 }}>
-                    {/* FEEDBACK SECTION */}
                     {settings.enableFeedback && (
                         <motion.div
                             initial={{ opacity: 0, y: 30 }}
                             animate={{ opacity: 1, y: 0 }}
-                            transition={{ delay: 0.55 }}
+                            transition={{ delay: 0.4 }}
                             style={{
                                 background: colors.surface,
                                 borderRadius: '24px',
-                                padding: '32px 28px',
+                                padding: '28px 24px',
                                 border: `1px solid ${colors.border}`,
                             }}
                         >
-                            <h3 style={{ 
-                                fontSize: '18px', 
-                                fontWeight: 700, 
-                                color: colors.text, 
-                                marginBottom: '20px', 
-                                display: 'flex', 
-                                alignItems: 'center', 
-                                gap: '10px' 
+                            <h3 style={{
+                                fontSize: '18px',
+                                fontWeight: 700,
+                                color: colors.text,
+                                marginBottom: '16px',
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '10px'
                             }}>
                                 <div style={{
                                     width: '36px',
@@ -988,19 +584,19 @@ const Dashboard = () => {
                                 Share Your Feedback
                             </h3>
                             <div>
-                                <div style={{ display: 'flex', gap: '4px', marginBottom: '14px' }}>
-                                    {[1,2,3,4,5].map((star) => (
+                                <div style={{ display: 'flex', gap: '4px', marginBottom: '12px' }}>
+                                    {[1, 2, 3, 4, 5].map((star) => (
                                         <motion.button
                                             key={star}
                                             whileHover={{ scale: 1.3 }}
                                             whileTap={{ scale: 0.9 }}
-                                            onClick={() => setFeedbackForm({...feedbackForm, rating: star})}
-                                            style={{ 
-                                                background: 'none', 
-                                                border: 'none', 
-                                                cursor: 'pointer', 
-                                                fontSize: '28px', 
-                                                color: star <= feedbackForm.rating ? '#F59E0B' : '#CBD5E1', 
+                                            onClick={() => setFeedbackForm({ ...feedbackForm, rating: star })}
+                                            style={{
+                                                background: 'none',
+                                                border: 'none',
+                                                cursor: 'pointer',
+                                                fontSize: '28px',
+                                                color: star <= feedbackForm.rating ? '#F59E0B' : '#CBD5E1',
                                                 padding: 0,
                                                 transition: 'all 0.2s ease',
                                             }}
@@ -1011,13 +607,13 @@ const Dashboard = () => {
                                 </div>
                                 <textarea
                                     value={feedbackForm.message}
-                                    onChange={(e) => setFeedbackForm({...feedbackForm, message: e.target.value})}
+                                    onChange={(e) => setFeedbackForm({ ...feedbackForm, message: e.target.value })}
                                     placeholder="Tell us about your experience with ITS..."
                                     rows={3}
                                     style={{
                                         width: '100%',
-                                        padding: '14px',
-                                        borderRadius: '14px',
+                                        padding: '12px',
+                                        borderRadius: '12px',
                                         border: `1px solid ${colors.border}`,
                                         background: colors.surfaceAlt,
                                         color: colors.text,
@@ -1047,16 +643,16 @@ const Dashboard = () => {
                                         background: 'linear-gradient(135deg, #8B5CF6, #EC4899)',
                                         color: '#FFFFFF',
                                         border: 'none',
-                                        borderRadius: '12px',
+                                        borderRadius: '10px',
                                         fontSize: '14px',
                                         fontWeight: 600,
                                         cursor: 'pointer',
                                         fontFamily: "'Inter', sans-serif",
+                                        width: '100%',
                                         display: 'flex',
                                         alignItems: 'center',
-                                        gap: '8px',
-                                        width: '100%',
                                         justifyContent: 'center',
+                                        gap: '8px',
                                         transition: 'all 0.3s ease',
                                         opacity: submitting ? 0.7 : 1,
                                     }}
@@ -1064,23 +660,21 @@ const Dashboard = () => {
                                     <FiSend size={16} /> {submitting ? 'Submitting...' : 'Submit Feedback'}
                                 </motion.button>
                             </div>
-                            
-                            {/* Recent Feedback */}
-                            <div style={{ marginTop: '20px' }}>
-                                <h4 style={{ fontSize: '14px', fontWeight: 600, color: colors.text, marginBottom: '12px' }}>
+
+                            <div style={{ marginTop: '16px' }}>
+                                <h4 style={{ fontSize: '14px', fontWeight: 600, color: colors.text, marginBottom: '10px' }}>
                                     Recent Feedback
                                 </h4>
                                 {feedbacks.length > 0 ? (
-                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '160px', overflowY: 'auto' }}>
+                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', maxHeight: '160px', overflowY: 'auto' }}>
                                         {feedbacks.slice(0, 4).map((fb, i) => (
-                                            <div key={i} style={{ 
-                                                padding: '10px 14px', 
-                                                borderRadius: '12px', 
-                                                background: colors.surfaceAlt, 
+                                            <div key={i} style={{
+                                                padding: '8px 12px',
+                                                borderRadius: '10px',
+                                                background: colors.surfaceAlt,
                                                 border: `1px solid ${colors.border}`,
-                                                transition: 'all 0.3s ease',
                                             }}>
-                                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
+                                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2px' }}>
                                                     <span style={{ fontSize: '12px', fontWeight: 600, color: colors.text }}>{fb.userName}</span>
                                                     <span style={{ color: '#F59E0B', fontSize: '12px' }}>{'★'.repeat(fb.rating)}</span>
                                                 </div>
@@ -1089,7 +683,7 @@ const Dashboard = () => {
                                         ))}
                                     </div>
                                 ) : (
-                                    <p style={{ fontSize: '13px', color: colors.textMuted, textAlign: 'center', padding: '16px' }}>
+                                    <p style={{ fontSize: '13px', color: colors.textMuted, textAlign: 'center', padding: '12px' }}>
                                         No feedback yet. Be the first!
                                     </p>
                                 )}
@@ -1097,26 +691,25 @@ const Dashboard = () => {
                         </motion.div>
                     )}
 
-                    {/* FAQ SECTION */}
                     <motion.div
                         initial={{ opacity: 0, y: 30 }}
                         animate={{ opacity: 1, y: 0 }}
-                        transition={{ delay: 0.6 }}
+                        transition={{ delay: 0.45 }}
                         style={{
                             background: colors.surface,
                             borderRadius: '24px',
-                            padding: '32px 28px',
+                            padding: '28px 24px',
                             border: `1px solid ${colors.border}`,
                         }}
                     >
-                        <h3 style={{ 
-                            fontSize: '18px', 
-                            fontWeight: 700, 
-                            color: colors.text, 
-                            marginBottom: '20px', 
-                            display: 'flex', 
-                            alignItems: 'center', 
-                            gap: '10px' 
+                        <h3 style={{
+                            fontSize: '18px',
+                            fontWeight: 700,
+                            color: colors.text,
+                            marginBottom: '16px',
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '10px'
                         }}>
                             <div style={{
                                 width: '36px',
@@ -1132,51 +725,55 @@ const Dashboard = () => {
                             </div>
                             Frequently Asked Questions
                         </h3>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                            {faqs.slice(0, 4).map((faq, i) => (
-                                <div key={i} style={{ 
-                                    border: `1px solid ${colors.border}`, 
-                                    borderRadius: '12px', 
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                            {[
+                                { q: 'What is ITS?', a: 'ITS is an AI‑powered adaptive learning platform for C++ programming. It personalizes your education through intelligent quizzes, real‑time Synthesis Clone™ explanations, and smart recommendations tailored to your knowledge level.' },
+                                { q: 'How does Synthesis Clone work?', a: 'Synthesis Clone™ uses machine learning to generate explanations based on your badge level, past mistakes, and learning style. It creates personalized definitions, worked examples, and problem‑solving strategies.' },
+                                { q: 'Is my data secure?', a: 'Absolutely. All data is AES‑256 encrypted via HTTPS/TLS 1.3. Passwords are bcrypt‑hashed. We implement role‑based access control and never share your personal information with third parties.' },
+                                { q: 'How does adaptive difficulty work?', a: 'Our engine analyzes your cumulative score in real‑time. Above 80% moves you to Advanced questions, 50‑79% keeps Intermediate, and below 50% shifts to Beginner. Your final score determines your proficiency badge.' },
+                            ].map((faq, i) => (
+                                <div key={i} style={{
+                                    border: `1px solid ${colors.border}`,
+                                    borderRadius: '12px',
                                     overflow: 'hidden',
-                                    transition: 'all 0.3s ease',
                                 }}>
-                                    <button 
-                                        onClick={() => setOpenFaq(openFaq === i ? null : i)} 
-                                        style={{ 
-                                            width: '100%', 
-                                            padding: '14px 18px', 
-                                            display: 'flex', 
-                                            justifyContent: 'space-between', 
-                                            alignItems: 'center', 
-                                            background: openFaq === i ? colors.surfaceAlt : colors.surface, 
-                                            border: 'none', 
-                                            cursor: 'pointer', 
-                                            fontFamily: "'Inter', sans-serif", 
-                                            fontSize: '13px', 
-                                            fontWeight: 600, 
+                                    <button
+                                        onClick={() => setOpenFaq(openFaq === i ? null : i)}
+                                        style={{
+                                            width: '100%',
+                                            padding: '12px 16px',
+                                            display: 'flex',
+                                            justifyContent: 'space-between',
+                                            alignItems: 'center',
+                                            background: openFaq === i ? colors.surfaceAlt : colors.surface,
+                                            border: 'none',
+                                            cursor: 'pointer',
+                                            fontFamily: "'Inter', sans-serif",
+                                            fontSize: '13px',
+                                            fontWeight: 600,
                                             color: colors.text,
                                             transition: 'all 0.3s ease',
                                         }}
                                     >
                                         {faq.q}
-                                        <FiChevronDown 
-                                            size={16} 
-                                            style={{ 
-                                                transform: openFaq === i ? 'rotate(180deg)' : 'rotate(0deg)', 
-                                                transition: 'transform 0.3s ease', 
+                                        <FiChevronDown
+                                            size={16}
+                                            style={{
+                                                transform: openFaq === i ? 'rotate(180deg)' : 'rotate(0deg)',
+                                                transition: 'transform 0.3s ease',
                                                 color: colors.textSecondary,
                                                 flexShrink: 0,
-                                            }} 
+                                            }}
                                         />
                                     </button>
                                     {openFaq === i && (
-                                        <motion.div 
-                                            initial={{ opacity: 0, height: 0 }} 
-                                            animate={{ opacity: 1, height: 'auto' }} 
-                                            style={{ 
-                                                padding: '0 18px 16px', 
-                                                fontSize: '13px', 
-                                                color: colors.textSecondary, 
+                                        <motion.div
+                                            initial={{ opacity: 0, height: 0 }}
+                                            animate={{ opacity: 1, height: 'auto' }}
+                                            style={{
+                                                padding: '0 16px 14px',
+                                                fontSize: '13px',
+                                                color: colors.textSecondary,
                                                 lineHeight: 1.7,
                                             }}
                                         >
@@ -1189,11 +786,11 @@ const Dashboard = () => {
                     </motion.div>
                 </div>
 
-                {/* ========== FOOTER - Premium ========== */}
+                {/* ========== FOOTER ========== */}
                 <div style={{
                     background: colors.footerBg,
                     borderRadius: '28px',
-                    padding: '48px 40px',
+                    padding: '40px 32px',
                     color: '#F1F5F9',
                     position: 'relative',
                     overflow: 'hidden',
@@ -1208,45 +805,46 @@ const Dashboard = () => {
                         background: 'rgba(59,130,246,0.05)',
                         pointerEvents: 'none',
                     }} />
-                    
+
                     <div style={{ position: 'relative', zIndex: 1 }}>
-                        <div style={{ 
-                            display: 'grid', 
-                            gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', 
-                            gap: '40px' 
+                        <div style={{
+                            display: 'grid',
+                            gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+                            gap: '32px'
                         }}>
                             <div>
-                                <MainLogo width={240} height={50} />
-                                <p style={{ fontSize: '13px', color: '#94A3B8', marginTop: '16px', lineHeight: 1.7 }}>
-                                    AI‑powered adaptive learning for C++ programming with intelligent quizzes, 
+                                <MainLogo width={220} height={45} />
+                                <p style={{ fontSize: '13px', color: '#94A3B8', marginTop: '14px', lineHeight: 1.7 }}>
+                                    AI‑powered adaptive learning for C++ programming with intelligent quizzes,
                                     real‑time explanations, and personalized recommendations.
                                 </p>
                             </div>
                             <div>
-                                <h4 style={{ fontSize: '15px', fontWeight: 700, marginBottom: '16px', color: '#FFFFFF' }}>
+                                <h4 style={{ fontSize: '15px', fontWeight: 700, marginBottom: '14px', color: '#FFFFFF' }}>
                                     Quick Links
                                 </h4>
-                                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                                     {[
-                                        { label: 'Start Quiz', icon: <FiZap size={14} />, onClick: () => navigate('/quiz') }, 
-                                        { label: 'Progress', icon: <FiBarChart2 size={14} />, onClick: () => navigate('/progress') }, 
-                                        { label: 'Resources', icon: <FiBookOpen size={14} />, onClick: () => navigate('/recommendations') }
+                                        { label: 'Start Quiz', icon: <FiZap size={14} />, onClick: () => navigate('/quiz') },
+                                        { label: 'Progress', icon: <FiBarChart2 size={14} />, onClick: () => navigate('/progress') },
+                                        { label: 'Resources', icon: <FiBookOpen size={14} />, onClick: () => navigate('/recommendations') },
+                                        { label: 'About', icon: <FiHelpCircle size={14} />, onClick: () => navigate('/about') }
                                     ].map((link, i) => (
-                                        <button 
-                                            key={i} 
-                                            onClick={link.onClick} 
-                                            style={{ 
-                                                background: 'none', 
-                                                border: 'none', 
-                                                color: '#94A3B8', 
-                                                cursor: 'pointer', 
-                                                fontSize: '13px', 
-                                                textAlign: 'left', 
-                                                fontFamily: "'Inter', sans-serif", 
+                                        <button
+                                            key={i}
+                                            onClick={link.onClick}
+                                            style={{
+                                                background: 'none',
+                                                border: 'none',
+                                                color: '#94A3B8',
+                                                cursor: 'pointer',
+                                                fontSize: '13px',
+                                                textAlign: 'left',
+                                                fontFamily: "'Inter', sans-serif",
                                                 padding: '6px 0',
                                                 display: 'flex',
                                                 alignItems: 'center',
-                                                gap: '10px',
+                                                gap: '8px',
                                                 transition: 'all 0.3s ease',
                                             }}
                                             onMouseEnter={(e) => {
@@ -1264,31 +862,31 @@ const Dashboard = () => {
                                 </div>
                             </div>
                             <div>
-                                <h4 style={{ fontSize: '15px', fontWeight: 700, marginBottom: '16px', color: '#FFFFFF' }}>
+                                <h4 style={{ fontSize: '15px', fontWeight: 700, marginBottom: '14px', color: '#FFFFFF' }}>
                                     Contact
                                 </h4>
-                                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                                    <p style={{ fontSize: '13px', color: '#94A3B8', display: 'flex', alignItems: 'center', gap: '10px' }}>
+                                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                                    <p style={{ fontSize: '13px', color: '#94A3B8', display: 'flex', alignItems: 'center', gap: '8px' }}>
                                         <FiMail size={14} /> its.support@example.com
                                     </p>
-                                    <p style={{ fontSize: '13px', color: '#94A3B8', display: 'flex', alignItems: 'center', gap: '10px' }}>
+                                    <p style={{ fontSize: '13px', color: '#94A3B8', display: 'flex', alignItems: 'center', gap: '8px' }}>
                                         <FiPhone size={14} /> 03296824960
                                     </p>
-                                    <p style={{ fontSize: '13px', color: '#94A3B8', display: 'flex', alignItems: 'center', gap: '10px' }}>
+                                    <p style={{ fontSize: '13px', color: '#94A3B8', display: 'flex', alignItems: 'center', gap: '8px' }}>
                                         <FiGlobe size={14} /> Pakistan
                                     </p>
                                 </div>
                             </div>
                         </div>
-                        
-                        <div style={{ 
-                            borderTop: '1px solid rgba(255,255,255,0.08)', 
-                            marginTop: '32px', 
-                            paddingTop: '20px', 
-                            textAlign: 'center' 
+
+                        <div style={{
+                            borderTop: '1px solid rgba(255,255,255,0.08)',
+                            marginTop: '24px',
+                            paddingTop: '16px',
+                            textAlign: 'center'
                         }}>
                             <p style={{ fontSize: '12px', color: '#64748B', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
-                                <FiCpu size={14} color="#3B82F6" /> 
+                                <FiCpu size={14} color="#3B82F6" />
                                 ITS • Intelligent Tutoring System • © 2026
                             </p>
                         </div>

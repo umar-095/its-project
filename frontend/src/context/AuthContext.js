@@ -52,10 +52,70 @@ export const AuthProvider = ({ children }) => {
         setUser(null);
     };
 
+    // ============================================
+    // NEW: Refresh user data from backend
+    // ============================================
+    const refreshUser = async () => {
+        try {
+            const response = await authAPI.getProfile();
+            if (response.data.success) {
+                const userData = response.data.user;
+                setUser(userData);
+                localStorage.setItem('user', JSON.stringify(userData));
+                return userData;
+            }
+        } catch (error) {
+            console.error('Failed to refresh user:', error);
+        }
+        return null;
+    };
+
+    // ============================================
+    // NEW: Update user profile (name, email)
+    // ============================================
+    const updateProfile = async (data) => {
+        try {
+            const response = await authAPI.updateProfile(data);
+            if (response.data.success) {
+                const updatedUser = response.data.user;
+                setUser(updatedUser);
+                localStorage.setItem('user', JSON.stringify(updatedUser));
+                return response.data;
+            }
+            return response.data;
+        } catch (error) {
+            throw error;
+        }
+    };
+
+    // ============================================
+    // NEW: Change password
+    // ============================================
+    const changePassword = async (data) => {
+        try {
+            const response = await authAPI.changePassword(data);
+            return response.data;
+        } catch (error) {
+            throw error;
+        }
+    };
+
     const isAuthenticated = !!token && !!user;
     const isAdmin = user?.role === 'admin';
 
-    const value = { user, token, loading, isAuthenticated, isAdmin, login, register, logout };
+    const value = {
+        user,
+        token,
+        loading,
+        isAuthenticated,
+        isAdmin,
+        login,
+        register,
+        logout,
+        refreshUser,     // ← NEW
+        updateProfile,   // ← NEW
+        changePassword,  // ← NEW
+    };
 
     return (
         <AuthContext.Provider value={value}>
