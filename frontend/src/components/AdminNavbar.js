@@ -10,6 +10,7 @@ import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { toast } from 'react-toastify';
 import MainLogo from './MainLogo';
+import { preloadRoute } from '../utils/routeLoaders';
 
 const AdminNavbar = () => {
     const { user, logout } = useAuth();
@@ -50,10 +51,15 @@ const AdminNavbar = () => {
 
     return (
         <motion.nav
+            className="admin-navbar"
             initial={{ y: -80 }} animate={{ y: 0 }} transition={{ duration: 0.5, type: 'spring' }}
             style={{
-                background: colors.navBg, backdropFilter: 'blur(20px)',
-                borderBottom: `1px solid ${colors.border}`, position: 'sticky', top: 0, zIndex: 1000,
+                background: 'linear-gradient(110deg, rgba(15,23,42,0.98), rgba(30,41,59,0.96) 58%, rgba(29,38,66,0.98))',
+                backdropFilter: 'blur(24px) saturate(150%)',
+                WebkitBackdropFilter: 'blur(24px) saturate(150%)',
+                borderBottom: `1px solid rgba(148,163,184,0.16)`,
+                boxShadow: '0 12px 38px rgba(15,23,42,0.2)',
+                position: 'sticky', top: 0, zIndex: 1000,
                 padding: '0 16px', overflow: 'visible',
             }}
         >
@@ -72,6 +78,9 @@ const AdminNavbar = () => {
                 <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexShrink: 0 }}>
                     {navLinks.map((link) => (
                         <motion.button key={link.path} onClick={() => navigate(link.path)}
+                            onMouseEnter={() => preloadRoute(link.path)}
+                            onFocus={() => preloadRoute(link.path)}
+                            onTouchStart={() => preloadRoute(link.path)}
                             whileHover={{ scale: 1.04 }} whileTap={{ scale: 0.96 }}
                             style={{
                                 display: 'flex', alignItems: 'center', gap: '6px', padding: '8px 16px',

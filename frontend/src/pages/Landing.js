@@ -8,6 +8,7 @@ import {
     FiMonitor, FiGlobe, FiShield, FiLayers, FiUser
 } from 'react-icons/fi';
 import { useTheme } from '../context/ThemeContext';
+import { preloadRoute } from '../utils/routeLoaders';
 
 const Landing = () => {
     const navigate = useNavigate();
@@ -42,7 +43,7 @@ const Landing = () => {
 
     // Particles
     useEffect(() => {
-        const newParticles = Array.from({ length: 50 }, () => ({
+        const newParticles = Array.from({ length: 28 }, () => ({
             x: Math.random() * 100,
             y: Math.random() * 100,
             size: Math.random() * 3 + 1,
@@ -58,9 +59,11 @@ const Landing = () => {
         const canvas = canvasRef.current;
         if (!canvas) return;
         const ctx = canvas.getContext('2d');
+        if (!ctx) return;
         let width = window.innerWidth;
         let height = window.innerHeight;
         let time = 0;
+        let lastDrawTime = 0;
 
         const resize = () => {
             width = window.innerWidth;
@@ -85,7 +88,7 @@ const Landing = () => {
             colors.forEach(([r, g, b, baseAlpha], index) => {
                 ctx.beginPath();
                 const offset = index * 0.3;
-                for (let x = 0; x <= width; x += 2) {
+                for (let x = 0; x <= width; x += 4) {
                     const y = height * 0.3 + 
                         Math.sin(x * 0.008 + time + offset) * 60 +
                         Math.sin(x * 0.015 + time * 0.7 + offset * 1.2) * 40 +
@@ -107,8 +110,11 @@ const Landing = () => {
         };
 
         let animationId;
-        const animate = () => {
-            drawAurora();
+        const animate = (timestamp) => {
+            if (document.visibilityState === 'visible' && timestamp - lastDrawTime >= 1000 / 30) {
+                drawAurora();
+                lastDrawTime = timestamp;
+            }
             animationId = requestAnimationFrame(animate);
         };
         animate();
@@ -199,6 +205,9 @@ const Landing = () => {
                         <div style={{ display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap' }}>
                             <button
                                 onClick={() => navigate('/login')}
+                                onMouseEnter={() => preloadRoute('/login')}
+                                onFocus={() => preloadRoute('/login')}
+                                onTouchStart={() => preloadRoute('/login')}
                                 style={{
                                     padding: '10px 24px',
                                     background: 'transparent',
@@ -215,6 +224,9 @@ const Landing = () => {
                             </button>
                             <button
                                 onClick={() => navigate('/register')}
+                                onMouseEnter={() => preloadRoute('/register')}
+                                onFocus={() => preloadRoute('/register')}
+                                onTouchStart={() => preloadRoute('/register')}
                                 style={{
                                     padding: '10px 24px',
                                     background: 'linear-gradient(135deg, #2563EB, #0D9488)',
@@ -331,6 +343,9 @@ const Landing = () => {
                                 whileHover={{ scale: 1.05, boxShadow: '0 20px 50px rgba(37,99,235,0.3)' }}
                                 whileTap={{ scale: 0.95 }}
                                 onClick={() => navigate('/register')}
+                                onMouseEnter={() => preloadRoute('/register')}
+                                onFocus={() => preloadRoute('/register')}
+                                onTouchStart={() => preloadRoute('/register')}
                                 style={{
                                     padding: '16px 40px',
                                     background: 'linear-gradient(135deg, #2563EB, #0D9488)',
@@ -520,6 +535,9 @@ const Landing = () => {
                             whileHover={{ scale: 1.05 }}
                             whileTap={{ scale: 0.95 }}
                             onClick={() => navigate('/register')}
+                            onMouseEnter={() => preloadRoute('/register')}
+                            onFocus={() => preloadRoute('/register')}
+                            onTouchStart={() => preloadRoute('/register')}
                             style={{
                                 marginTop: '32px',
                                 padding: '14px 36px',

@@ -11,6 +11,7 @@ import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { toast } from 'react-toastify';
 import MainLogo from './MainLogo';
+import { preloadRoute } from '../utils/routeLoaders';
 
 const Navbar = () => {
     const { user, logout } = useAuth();
@@ -36,13 +37,13 @@ const Navbar = () => {
     const isDark = theme === 'dark';
 
     const colors = {
-        navBg: isDark ? 'rgba(15,23,42,0.95)' : 'rgba(255,255,255,0.95)',
-        border: isDark ? '#334155' : '#E2E8F0',
+        navBg: isDark ? 'rgba(11,17,32,0.86)' : 'rgba(255,255,255,0.82)',
+        border: isDark ? 'rgba(148,163,184,0.14)' : 'rgba(148,163,184,0.2)',
         text: isDark ? '#F1F5F9' : '#1E3A5F',
         textMuted: isDark ? '#94A3B8' : '#64748B',
         hoverBg: isDark ? '#1E293B' : '#F1F5F9',
         activeColor: '#2563EB',
-        activeBg: isDark ? 'rgba(37,99,235,0.15)' : '#EFF6FF',
+        activeBg: isDark ? 'rgba(37,99,235,0.18)' : '#EFF6FF',
     };
 
     const handleLogout = () => {
@@ -128,13 +129,18 @@ const Navbar = () => {
     return (
         <>
             <motion.nav
+                className="app-navbar"
                 initial={{ y: -80 }}
                 animate={{ y: 0 }}
                 transition={{ duration: 0.5, type: 'spring' }}
                 style={{
                     background: colors.navBg,
-                    backdropFilter: 'blur(20px)',
+                    backdropFilter: 'blur(24px) saturate(160%)',
+                    WebkitBackdropFilter: 'blur(24px) saturate(160%)',
                     borderBottom: `1px solid ${colors.border}`,
+                    boxShadow: isDark
+                        ? '0 12px 40px rgba(0,0,0,0.22)'
+                        : '0 12px 36px rgba(30,58,95,0.07)',
                     position: 'sticky',
                     top: 0,
                     zIndex: 1000,
@@ -192,6 +198,9 @@ const Navbar = () => {
                                 <motion.button
                                     key={link.path}
                                     onClick={() => navigate(link.path)}
+                                    onMouseEnter={() => preloadRoute(link.path)}
+                                    onFocus={() => preloadRoute(link.path)}
+                                    onTouchStart={() => preloadRoute(link.path)}
                                     whileHover={{ scale: 1.04 }}
                                     whileTap={{ scale: 0.96 }}
                                     style={{
@@ -247,6 +256,9 @@ const Navbar = () => {
 
                         <motion.button
                             onClick={() => navigate('/aitutor')}
+                            onMouseEnter={() => preloadRoute('/aitutor')}
+                            onFocus={() => preloadRoute('/aitutor')}
+                            onTouchStart={() => preloadRoute('/aitutor')}
                             whileHover={{ 
                                 scale: 1.05, 
                                 boxShadow: '0 8px 25px rgba(124,58,237,0.35)' 
@@ -260,12 +272,12 @@ const Navbar = () => {
                                 borderRadius: '10px',
                                 border: 'none', 
                                 cursor: 'pointer',
-                                background: 'linear-gradient(135deg, #7C3AED, #EC4899)',
+                                background: 'linear-gradient(135deg, #2563EB, #0D9488)',
                                 color: '#FFFFFF',
                                 fontSize: '13px',
                                 fontWeight: 700,
                                 fontFamily: "'Inter', sans-serif",
-                                boxShadow: '0 4px 15px rgba(124,58,237,0.25)',
+                                boxShadow: '0 8px 22px rgba(37,99,235,0.24)',
                                 transition: 'all 0.2s ease',
                             }}
                         >
@@ -606,6 +618,9 @@ const Navbar = () => {
                                 <button
                                     key={link.path}
                                     onClick={() => { navigate(link.path); setSidebarOpen(false); }}
+                                    onMouseEnter={() => preloadRoute(link.path)}
+                                    onFocus={() => preloadRoute(link.path)}
+                                    onTouchStart={() => preloadRoute(link.path)}
                                     style={{
                                         display: 'flex', alignItems: 'center', gap: '12px',
                                         width: '100%', padding: '12px 16px', borderRadius: '10px',
@@ -672,11 +687,11 @@ const Navbar = () => {
             </AnimatePresence>
 
             <style>{`
-                @media (max-width: 768px) {
+                @media (max-width: 1024px) {
                     .desktop-nav { display: none !important; }
                     .mobile-menu-btn { display: block !important; }
                 }
-                @media (min-width: 769px) {
+                @media (min-width: 1025px) {
                     .mobile-menu-btn { display: none !important; }
                 }
             `}</style>

@@ -1,34 +1,73 @@
-import React from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import React, { lazy, Suspense } from 'react';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
-
-// Import Pages
-import Landing from './pages/Landing';
-import Login from './pages/Login';
-import Register from './pages/Register';
-import Dashboard from './pages/Dashboard';
-import Quiz from './pages/Quiz';
-import Progress from './pages/Progress';
-import Recommendations from './pages/Recommendations';
-import Notifications from './pages/Notifications';
-import ForgotPassword from './pages/ForgotPassword';
-import Admin from './pages/Admin';
-import UserManagement from './pages/UserManagement';
-import AdminDashboard from './pages/admin/AdminDashboard';
-import AuditLog from './pages/admin/AuditLog';
-import Feedback from './pages/admin/Feedback';
-import Reports from './pages/admin/Reports';
-import AdminSettings from './pages/admin/Settings';
-import AITutor from './pages/AITutor';
-import Achievements from './pages/Achievements';
-import Profile from './pages/Profile';
-import Settings from './pages/Settings';
-import About from './pages/About';
-
-// Import Context Providers
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
+import { preloadRoute, routeLoaders } from './utils/routeLoaders';
+
+const Landing = lazy(routeLoaders.landing);
+const Login = lazy(routeLoaders.login);
+const Register = lazy(routeLoaders.register);
+const Dashboard = lazy(routeLoaders.dashboard);
+const Quiz = lazy(routeLoaders.quiz);
+const Progress = lazy(routeLoaders.progress);
+const Recommendations = lazy(routeLoaders.recommendations);
+const Notifications = lazy(routeLoaders.notifications);
+const ForgotPassword = lazy(routeLoaders.forgotPassword);
+const Admin = lazy(routeLoaders.admin);
+const UserManagement = lazy(routeLoaders.userManagement);
+const AdminDashboard = lazy(routeLoaders.adminDashboard);
+const AuditLog = lazy(routeLoaders.auditLog);
+const Feedback = lazy(routeLoaders.feedback);
+const Reports = lazy(routeLoaders.reports);
+const AdminSettings = lazy(routeLoaders.adminSettings);
+const AITutor = lazy(routeLoaders.aiTutor);
+const Achievements = lazy(routeLoaders.achievements);
+const Profile = lazy(routeLoaders.profile);
+const Settings = lazy(routeLoaders.settings);
+const About = lazy(routeLoaders.about);
+
+const RoutePrefetcher = () => {
+    const { pathname } = useLocation();
+
+    React.useEffect(() => {
+        const routesToPrefetch = pathname === '/'
+            ? ['/login', '/register']
+            : pathname === '/login' || pathname === '/register'
+                ? ['/dashboard', '/admin']
+                : pathname === '/dashboard'
+                    ? ['/quiz', '/progress', '/recommendations', '/aitutor']
+                    : pathname === '/quiz' || pathname === '/recommendations' || pathname === '/progress'
+                        ? ['/dashboard', '/quiz']
+                        : pathname.startsWith('/admin')
+                            ? ['/admin/dashboard', '/admin/users', '/admin/reports', '/admin/feedback']
+                            : [];
+
+        if (routesToPrefetch.length === 0) return undefined;
+
+        let idleId;
+        let timeoutId;
+        const prefetch = () => routesToPrefetch.forEach(preloadRoute);
+
+        if (window.requestIdleCallback) {
+            idleId = window.requestIdleCallback(prefetch, { timeout: 2500 });
+        } else {
+            timeoutId = window.setTimeout(prefetch, 1000);
+        }
+
+        return () => {
+            if (idleId !== undefined && window.cancelIdleCallback) {
+                window.cancelIdleCallback(idleId);
+            }
+            if (timeoutId !== undefined) {
+                window.clearTimeout(timeoutId);
+            }
+        };
+    }, [pathname]);
+
+    return null;
+};
 
 // Protected Route Component
 const ProtectedRoute = ({ children }) => {
@@ -103,6 +142,25 @@ function App() {
         <AuthProvider>
             <ThemeProvider>
                 <BrowserRouter>
+                    <RoutePrefetcher />
+                    <Suspense fallback={(
+                        <div style={{
+                            display: 'flex',
+                            justifyContent: 'center',
+                            alignItems: 'center',
+                            minHeight: '100vh',
+                            background: '#0F172A',
+                        }}>
+                            <div style={{
+                                width: '40px',
+                                height: '40px',
+                                border: '3px solid rgba(37,99,235,0.2)',
+                                borderTop: '3px solid #2563EB',
+                                borderRadius: '50%',
+                                animation: 'spin 0.8s linear infinite',
+                            }} />
+                        </div>
+                    )}>
                     <Routes>
                         {/* ===== PUBLIC ROUTES ===== */}
                         <Route path="/" element={<Landing />} />
@@ -134,6 +192,7 @@ function App() {
                         {/* ===== FALLBACK ===== */}
                         <Route path="*" element={<Navigate to="/" />} />
                     </Routes>
+                    </Suspense>
                 </BrowserRouter>
                 
                 <ToastContainer

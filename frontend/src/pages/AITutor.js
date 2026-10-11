@@ -94,10 +94,11 @@ const AITutor = () => {
             toast.warning('Please wait for the current response to finish');
             return;
         }
+        currentChatIdRef.current = chatId;
+        setCurrentChatId(chatId);
         try {
             const res = await aiAPI.getChat(chatId);
             if (res.data.success) {
-                setCurrentChatId(chatId);
                 setMessages(res.data.data.messages || []);
                 setSidebarOpen(false);
             }
@@ -112,6 +113,7 @@ const AITutor = () => {
             toast.warning('Please wait for the current response to finish');
             return;
         }
+        currentChatIdRef.current = null;
         setCurrentChatId(null);
         setMessages([]);
         setMode('normal');
@@ -283,45 +285,30 @@ const AITutor = () => {
     };
 
     // ============================================================
-    // QUICK ACTIONS — FIXED: fresh prompts with freshContext=true
+    // QUICK ACTIONS — use chat history without repeating the last query
     // ============================================================
     const handleExplainSimpler = () => {
-        const question = getLastUserQuestion();
-        if (!question) {
+        if (!getLastUserQuestion()) {
             toast.info('Ask a question first');
             return;
         }
-        handleSend(
-            `Re-explain this in the SIMPLEST way (assume zero knowledge, use simple analogies):\n\n"${question}"`,
-            'simpler',
-            { freshContext: true } // ⭐ history bhejne ki zaroorat nahi
-        );
+        handleSend('Please explain the concept from our conversation in the simplest way, assuming zero knowledge and using simple analogies.', 'simpler');
     };
 
     const handleExplainDeeper = () => {
-        const question = getLastUserQuestion();
-        if (!question) {
+        if (!getLastUserQuestion()) {
             toast.info('Ask a question first');
             return;
         }
-        handleSend(
-            `Provide a DEEP, ADVANCED explanation with edge cases, memory-level details, and best practices for:\n\n"${question}"`,
-            'deeper',
-            { freshContext: true } // ⭐
-        );
+        handleSend('Please provide a deep, advanced explanation of the concept from our conversation, including edge cases, memory-level details, and best practices.', 'deeper');
     };
 
     const handleGenerateExamples = () => {
-        const question = getLastUserQuestion();
-        if (!question) {
+        if (!getLastUserQuestion()) {
             toast.info('Ask about a concept first');
             return;
         }
-        handleSend(
-            `Give me 3 practical, compilable C++ code examples for:\n\n"${question}"`,
-            null,
-            { freshContext: true } // ⭐
-        );
+        handleSend('Please give me 3 practical, compilable C++ code examples for the concept from our conversation.');
     };
 
     // ============================================================
