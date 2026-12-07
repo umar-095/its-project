@@ -1,11 +1,40 @@
 const express = require('express');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
+const crypto = require('crypto');
 const User = require('../models/User');
 const { sendOTP, verifyOTP } = require('../services/emailService');
 const { authMiddleware } = require('../middleware/authMiddleware');
 
 const router = express.Router();
+
+function emailDeliveryFailure(res, error, action) {
+    if (error.code === 'OTP_RESEND_COOLDOWN') {
+        return res.status(429).json({ success: false, message: error.message });
+    }
+
+    console.error(`${action} failed`, {
+        code: error.code || 'EMAIL_DELIVERY_FAILED',
+        smtpCode: error.smtpCode,
+    });
+
+    if (error.code === 'EMAIL_AUTH_FAILED') {
+        return res.status(503).json({
+            success: false,
+            message: 'Email authentication failed. Configure a valid Gmail App Password or SMTP username and password.',
+        });
+    }
+    if (error.code === 'EMAIL_CONFIG_MISSING' || error.code === 'EMAIL_CONFIG_INVALID') {
+        return res.status(503).json({
+            success: false,
+            message: 'Email delivery is not configured correctly. Contact the administrator.',
+        });
+    }
+    return res.status(503).json({
+        success: false,
+        message: 'Email delivery is temporarily unavailable. Please try again later.',
+    });
+}
 
 // ============================================
 // POST /api/auth/send-otp
@@ -26,12 +55,11 @@ router.post('/send-otp', async (req, res) => {
         }
 
         // Send OTP
-        await sendOTP(email);
+        await sendOTP(email, 'registration');
 
         res.status(200).json({ success: true, message: 'Verification code sent to your email!' });
     } catch (error) {
-        console.error('Send OTP error:', error.message);
-        res.status(500).json({ success: false, message: 'Failed to send verification code' });
+        return emailDeliveryFailure(res, error, 'Send verification email');
     }
 });
 
@@ -47,7 +75,7 @@ router.post('/verify-otp', async (req, res) => {
             return res.status(400).json({ success: false, message: 'Email and OTP are required' });
         }
 
-        const result = verifyOTP(email, otp);
+        const result = verifyOTP(email, otp, 'registration');
 
         if (result.success) {
             res.status(200).json({ success: true, message: result.message });
@@ -168,64 +196,135 @@ router.post('/login', async (req, res) => {
 
 // ============================================
 // POST /api/auth/forgot-password
-// Send OTP to email for password reset
+// Send a reset code without revealing whether the email or role exists.
 // ============================================
 router.post('/forgot-password', async (req, res) => {
     try {
-        const { email } = req.body;
+        const email = typeof req.body.email === 'string' ? req.body.email.toLowerCase().trim() : '';
+        const role = req.body.role;
 
-        if (!email) {
+        if (!email || !/^\S+@\S+\.\S+$/.test(email)) {
             return res.status(400).json({ success: false, message: 'Email is required' });
         }
 
-        const user = await User.findOne({ email: email.toLowerCase().trim() });
-        if (!user) {
-            return res.status(404).json({ success: false, message: 'No account found with this email' });
+        if (role !== undefined && !['student', 'admin'].includes(role)) {
+            return res.status(400).json({ success: false, message: 'Invalid account type' });
         }
 
-        await sendOTP(email);
+        const userFilter = { email };
+        if (role) userFilter.role = role;
+        const user = await User.findOne(userFilter).select('_id');
+        if (user) {
+            let resetCodeSent = false;
+            try {
+                await sendOTP(email, 'password_reset');
+                resetCodeSent = true;
+            } catch (error) {
+                if (error.code !== 'OTP_RESEND_COOLDOWN') throw error;
+            }
+            if (resetCodeSent) {
+                await User.updateOne(
+                    { _id: user._id },
+                    { $unset: { passwordResetTokenHash: 1, passwordResetExpiresAt: 1 } }
+                );
+            }
+        }
 
-        res.status(200).json({ success: true, message: 'Reset code sent to your email!' });
+        res.status(200).json({
+            success: true,
+            message: 'If an account matches those details, a password reset code will be sent.',
+        });
     } catch (error) {
-        console.error('Forgot password error:', error.message);
-        res.status(500).json({ success: false, message: 'Failed to send reset code' });
+        return emailDeliveryFailure(res, error, 'Send password reset email');
+    }
+});
+
+// ============================================
+// POST /api/auth/verify-reset-otp
+// Verify a reset code and issue a short-lived reset-only token.
+// ============================================
+router.post('/verify-reset-otp', async (req, res) => {
+    try {
+        const email = typeof req.body.email === 'string' ? req.body.email.toLowerCase().trim() : '';
+        const { otp, role } = req.body;
+
+        if (!email || !otp || !['student', 'admin'].includes(role)) {
+            return res.status(400).json({ success: false, message: 'Email, account type, and reset code are required' });
+        }
+
+        const user = await User.findOne({ email, role }).select('_id role');
+        if (!user) {
+            return res.status(400).json({ success: false, message: 'Invalid or expired reset code. Request a new code and try again.' });
+        }
+
+        const resetToken = jwt.sign(
+            { sub: user._id.toString(), role, purpose: 'password_reset' },
+            process.env.JWT_SECRET,
+            { expiresIn: '10m' }
+        );
+
+        const result = verifyOTP(email, otp, 'password_reset');
+        if (!result.success) {
+            return res.status(400).json({ success: false, message: result.message });
+        }
+
+        user.passwordResetTokenHash = crypto.createHash('sha256').update(resetToken).digest('hex');
+        user.passwordResetExpiresAt = new Date(Date.now() + 10 * 60 * 1000);
+        await user.save();
+
+        res.status(200).json({ success: true, resetToken });
+    } catch (error) {
+        console.error('Verify reset code error:', error.message);
+        res.status(500).json({ success: false, message: 'Failed to verify reset code' });
     }
 });
 
 // ============================================
 // POST /api/auth/reset-password
-// Verify OTP and reset password
+// Reset using the short-lived token issued after OTP verification.
 // ============================================
 router.post('/reset-password', async (req, res) => {
     try {
-        const { email, otp, newPassword } = req.body;
+        const { resetToken, newPassword, role } = req.body;
 
-        if (!email || !otp || !newPassword) {
-            return res.status(400).json({ success: false, message: 'Email, OTP, and new password are required' });
+        if (!resetToken || !newPassword || !['student', 'admin'].includes(role)) {
+            return res.status(400).json({ success: false, message: 'Reset token, account type, and new password are required' });
         }
 
         if (newPassword.length < 6) {
             return res.status(400).json({ success: false, message: 'Password must be at least 6 characters' });
         }
 
-        const result = verifyOTP(email, otp);
-
-        if (!result.success) {
-            return res.status(400).json({ success: false, message: result.message });
+        let payload;
+        try {
+            payload = jwt.verify(resetToken, process.env.JWT_SECRET);
+        } catch (error) {
+            return res.status(400).json({ success: false, message: 'Reset session expired. Request a new code.' });
         }
 
-        const user = await User.findOne({ email: email.toLowerCase().trim() });
+        if (payload.purpose !== 'password_reset' || payload.role !== role || !payload.sub) {
+            return res.status(400).json({ success: false, message: 'Invalid reset session. Request a new code.' });
+        }
+
+        const tokenHash = crypto.createHash('sha256').update(resetToken).digest('hex');
+        const user = await User.findOneAndUpdate(
+            {
+                _id: payload.sub,
+                role,
+                passwordResetTokenHash: tokenHash,
+                passwordResetExpiresAt: { $gt: new Date() },
+            },
+            {
+                $set: { passwordHash: await bcrypt.hash(newPassword, 12) },
+                $unset: { passwordResetTokenHash: 1, passwordResetExpiresAt: 1 },
+            },
+            { new: true }
+        );
         if (!user) {
-            return res.status(404).json({ success: false, message: 'User not found' });
+            return res.status(400).json({ success: false, message: 'Invalid or expired reset session. Request a new code.' });
         }
 
-        const salt = await bcrypt.genSalt(12);
-        const passwordHash = await bcrypt.hash(newPassword, salt);
-
-        user.passwordHash = passwordHash;
-        await user.save();
-
-        res.status(200).json({ success: true, message: 'Password reset successfully! Please login.' });
+        res.status(200).json({ success: true, message: 'Password reset successfully. Please sign in.' });
     } catch (error) {
         console.error('Reset password error:', error.message);
         res.status(500).json({ success: false, message: 'Server error' });
@@ -252,36 +351,29 @@ router.get('/me', authMiddleware, async (req, res) => {
 
 // ============================================
 // PUT /api/auth/update-profile
-// Update user profile (name, email)
+// Update user profile name
 // ============================================
 router.put('/update-profile', authMiddleware, async (req, res) => {
     try {
         const userId = req.user.userId;
-        const { name, email } = req.body;
+        const { name } = req.body;
 
         const user = await User.findById(userId);
         if (!user) {
             return res.status(404).json({ success: false, message: 'User not found' });
         }
 
+        if (Object.prototype.hasOwnProperty.call(req.body, 'email') &&
+            String(req.body.email || '').trim().toLowerCase() !== user.email.toLowerCase()) {
+            return res.status(400).json({
+                success: false,
+                message: 'Email address cannot be changed from profile settings',
+            });
+        }
+
         // Update name if provided
         if (name) {
             user.name = name.trim();
-        }
-
-        // Update email if provided and different
-        if (email && email !== user.email) {
-            const existingEmail = await User.findOne({ 
-                email: email.toLowerCase().trim(), 
-                _id: { $ne: userId } 
-            });
-            if (existingEmail) {
-                return res.status(409).json({ 
-                    success: false, 
-                    message: 'Email already in use by another account' 
-                });
-            }
-            user.email = email.toLowerCase().trim();
         }
 
         await user.save();

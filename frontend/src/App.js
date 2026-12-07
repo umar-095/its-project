@@ -12,7 +12,7 @@ const Register = lazy(routeLoaders.register);
 const Dashboard = lazy(routeLoaders.dashboard);
 const Quiz = lazy(routeLoaders.quiz);
 const Progress = lazy(routeLoaders.progress);
-const Recommendations = lazy(routeLoaders.recommendations);
+const LearnPractice = lazy(routeLoaders.learnPractice);
 const Notifications = lazy(routeLoaders.notifications);
 const ForgotPassword = lazy(routeLoaders.forgotPassword);
 const Admin = lazy(routeLoaders.admin);
@@ -21,7 +21,7 @@ const AdminDashboard = lazy(routeLoaders.adminDashboard);
 const AuditLog = lazy(routeLoaders.auditLog);
 const Feedback = lazy(routeLoaders.feedback);
 const Reports = lazy(routeLoaders.reports);
-const AdminSettings = lazy(routeLoaders.adminSettings);
+const AdminProfile = lazy(routeLoaders.adminProfile);
 const AITutor = lazy(routeLoaders.aiTutor);
 const Achievements = lazy(routeLoaders.achievements);
 const Profile = lazy(routeLoaders.profile);
@@ -37,11 +37,11 @@ const RoutePrefetcher = () => {
             : pathname === '/login' || pathname === '/register'
                 ? ['/dashboard', '/admin']
                 : pathname === '/dashboard'
-                    ? ['/quiz', '/progress', '/recommendations', '/aitutor']
-                    : pathname === '/quiz' || pathname === '/recommendations' || pathname === '/progress'
+                    ? ['/quiz', '/progress', '/learn-practice', '/aitutor']
+                    : pathname === '/quiz' || pathname === '/learn-practice' || pathname === '/progress'
                         ? ['/dashboard', '/quiz']
                         : pathname.startsWith('/admin')
-                            ? ['/admin/dashboard', '/admin/users', '/admin/reports', '/admin/feedback']
+                            ? ['/admin/dashboard', '/admin/users', '/admin/reports', '/admin/feedback', '/admin/profile']
                             : [];
 
         if (routesToPrefetch.length === 0) return undefined;
@@ -173,7 +173,9 @@ function App() {
                         <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
                         <Route path="/quiz" element={<ProtectedRoute><Quiz /></ProtectedRoute>} />
                         <Route path="/progress" element={<ProtectedRoute><Progress /></ProtectedRoute>} />
-                        <Route path="/recommendations" element={<ProtectedRoute><Recommendations /></ProtectedRoute>} />
+                        <Route path="/learn" element={<ProtectedRoute><LearnPractice /></ProtectedRoute>} />
+                        <Route path="/learn-practice" element={<ProtectedRoute><LearnPractice /></ProtectedRoute>} />
+                        <Route path="/recommendations" element={<Navigate to="/learn" replace />} />
                         <Route path="/notifications" element={<ProtectedRoute><Notifications /></ProtectedRoute>} />
                         <Route path="/aitutor" element={<ProtectedRoute><AITutor /></ProtectedRoute>} />
                         <Route path="/achievements" element={<ProtectedRoute><Achievements /></ProtectedRoute>} />
@@ -187,7 +189,8 @@ function App() {
                         <Route path="/admin/audit" element={<AdminRoute><AuditLog /></AdminRoute>} />
                         <Route path="/admin/feedback" element={<AdminRoute><Feedback /></AdminRoute>} />
                         <Route path="/admin/reports" element={<AdminRoute><Reports /></AdminRoute>} />
-                        <Route path="/admin/settings" element={<AdminRoute><AdminSettings /></AdminRoute>} />
+                        <Route path="/admin/profile" element={<AdminRoute><AdminProfile /></AdminRoute>} />
+                        <Route path="/admin/settings" element={<AdminRoute><Navigate to="/admin/profile?section=settings" replace /></AdminRoute>} />
                         
                         {/* ===== FALLBACK ===== */}
                         <Route path="*" element={<Navigate to="/" />} />

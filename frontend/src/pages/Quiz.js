@@ -1,11 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
     FiPlay, FiZap, FiTarget, FiClock,
     FiCpu, FiChevronRight, FiCheckCircle,
     FiAlertTriangle, FiHome, FiAward,
-    FiArrowLeft
+    FiArrowLeft, FiBookOpen
 } from 'react-icons/fi';
 import { useTheme } from '../context/ThemeContext';
 import Navbar from '../components/Navbar';
@@ -15,6 +15,8 @@ import { toast } from 'react-toastify';
 const Quiz = () => {
     const { theme } = useTheme();
     const navigate = useNavigate();
+    const [searchParams] = useSearchParams();
+    const generatedQuizId = searchParams.get('quizId');
     const isDark = theme === 'dark';
 
     // Quiz state
@@ -31,12 +33,11 @@ const Quiz = () => {
     const [showFeedback, setShowFeedback] = useState(false);
     const [finalResult, setFinalResult] = useState(null);
     const [loading, setLoading] = useState(false);
-    const [totalQuestions, setTotalQuestions] = useState(30);
+    const [totalQuestions, setTotalQuestions] = useState(null);
+    const [settingsLoading, setSettingsLoading] = useState(true);
     
     // New state for confirmations
     const [showExitConfirm, setShowExitConfirm] = useState(false);
-    const [showNavConfirm, setShowNavConfirm] = useState(false);
-    const [pendingNavigation, setPendingNavigation] = useState(null);
     const [timer, setTimer] = useState(0);
     const [timerInterval, setTimerInterval] = useState(null);
 
@@ -146,20 +147,30 @@ const Quiz = () => {
         };
     }, [quizStarted, quizFinished, responses]);
 
-    // Fetch settings on mount to get maxQuestions
+    // Fetch the admin-selected question count before presenting the regular quiz.
     useEffect(() => {
+        if (generatedQuizId) {
+            setSettingsLoading(false);
+            return;
+        }
+
         const fetchSettings = async () => {
             try {
                 const response = await settingsAPI.getPublic();
-                if (response.data.success && response.data.data.maxQuestions) {
-                    setTotalQuestions(response.data.data.maxQuestions);
+                const configuredCount = response.data?.data?.maxQuestions;
+                if (response.data?.success && [15, 30, 50].includes(configuredCount)) {
+                    setTotalQuestions(configuredCount);
+                } else {
+                    throw new Error('The configured quiz question count is invalid.');
                 }
             } catch (error) {
-                console.log('Using default 30 questions');
+                toast.error('Could not load the quiz question setting. The server will confirm the count when the quiz starts.');
+            } finally {
+                setSettingsLoading(false);
             }
         };
         fetchSettings();
-    }, []);
+    }, [generatedQuizId]);
 
     // Timer
     useEffect(() => {
@@ -184,13 +195,24 @@ const Quiz = () => {
     const startQuiz = async () => {
         setLoading(true);
         try {
-            const response = await quizAPI.start('C%2B%2B');
+            const response = await quizAPI.start(
+                generatedQuizId ? { quizId: generatedQuizId } : { topic: 'C++' }
+            );
             const data = response.data.data;
+            const questionCount = Number(data.totalQuestions);
+            if (!Number.isInteger(questionCount) || questionCount < 1 || !data.questions?.length) {
+                throw new Error('The quiz start response did not include a valid question count.');
+            }
             setQuizId(data.quizId);
             setCurrentQuestion(data.questions[0]);
+            setTotalQuestions(questionCount);
             setQuizStarted(true);
+            if (data.isAIGenerated) {
+                toast.info(`Starting your AI-generated quiz: ${data.topic}`);
+                toast.warning('AI-generated questions and answer keys may contain errors; review them critically.');
+            }
         } catch (error) {
-            toast.error('Failed to start quiz. Please try again.');
+            toast.error(error.response?.data?.message || error.message || 'Failed to start quiz. Please try again.');
         } finally {
             setLoading(false);
         }
@@ -216,7 +238,8 @@ const Quiz = () => {
         try {
             const response = await quizAPI.finish({ 
                 quizId: quizId, 
-                responses: allResponses 
+                responses: allResponses,
+                timeTaken: timer
             });
             if (response.data.success) {
                 setFinalResult(response.data.data);
@@ -358,7 +381,13 @@ const Quiz = () => {
                             C++ Adaptive Quiz
                         </h1>
                         <p style={{ fontSize: '17px', color: colors.textSecondary, marginBottom: '6px', lineHeight: 1.6 }}>
-                            Test your C++ programming knowledge with {totalQuestions} questions
+                            {generatedQuizId
+                                ? 'Your generated quiz uses its own question count.'
+                                : settingsLoading
+                                    ? 'Loading the configured question count...'
+                                    : totalQuestions
+                                        ? `Test your C++ programming knowledge with ${totalQuestions} questions`
+                                        : 'The server will confirm the question count when the quiz starts.'}
                         </p>
                         <p style={{ fontSize: '14px', color: colors.textSecondary, marginBottom: '40px', opacity: 0.8 }}>
                             Difficulty adapts in real‑time based on your performance
@@ -373,8 +402,13 @@ const Quiz = () => {
                     >
                         {[
                             { icon: <FiTarget size={22} />, label: 'Adaptive', desc: 'Difficulty adjusts', color: '#2563EB' },
-                            { icon: <FiCpu size={22} />, label: 'AI Powered', desc: 'Smart evaluation', color: '#0D9488' },
-                            { icon: <FiClock size={22} />, label: `${totalQuestions} Questions`, desc: '~' + Math.round(totalQuestions * 0.67) + ' minutes', color: '#D97706' },
+                            { icon: <FiCpu size={22} />, label: 'Adaptive', desc: 'Server-checked answers', color: '#0D9488' },
+                            {
+                                icon: <FiClock size={22} />,
+                                label: generatedQuizId ? 'Generated quiz' : totalQuestions ? `${totalQuestions} Questions` : 'Question count',
+                                desc: generatedQuizId ? 'Count confirmed on start' : totalQuestions ? `~${Math.round(totalQuestions * 0.67)} minutes` : 'Confirmed by the server',
+                                color: '#D97706'
+                            },
                         ].map((feat, i) => (
                             <div key={i} style={{ background: colors.surface, borderRadius: '18px', padding: '20px 16px', border: `1px solid ${colors.border}`, textAlign: 'center' }}>
                                 <div style={{ width: '44px', height: '44px', borderRadius: '12px', background: `${feat.color}15`, color: feat.color, display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 10px' }}>
@@ -389,13 +423,13 @@ const Quiz = () => {
                     <motion.button
                         initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.5 }}
                         whileHover={{ scale: 1.04, boxShadow: '0 15px 40px rgba(37,99,235,0.4)' }} whileTap={{ scale: 0.96 }}
-                        onClick={startQuiz} disabled={loading}
+                        onClick={startQuiz} disabled={loading || settingsLoading}
                         style={{ padding: '18px 42px', background: 'linear-gradient(135deg, #2563EB, #0D9488)', color: '#FFFFFF', border: 'none', borderRadius: '16px', fontSize: '18px', fontWeight: 700, cursor: 'pointer', fontFamily: "'Inter', sans-serif", display: 'inline-flex', alignItems: 'center', gap: '12px', boxShadow: '0 12px 35px rgba(37,99,235,0.3)' }}
                     >
                         {loading ? (
                             <><div style={{ width: '22px', height: '22px', border: '3px solid rgba(255,255,255,0.3)', borderTop: '3px solid #fff', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} /> Loading...</>
                         ) : (
-                            <><FiPlay size={22} /> Start Quiz</>
+                            <><FiPlay size={22} /> {settingsLoading ? 'Loading Settings...' : 'Start Quiz'}</>
                         )}
                     </motion.button>
 
@@ -545,6 +579,32 @@ const Quiz = () => {
                                                     {answer.questionText?.substring(0, 40)}...
                                                 </span>
                                             </div>
+                                            {!answer.isCorrect && (
+                                                <motion.button
+                                                    whileHover={{ scale: 1.03 }}
+                                                    whileTap={{ scale: 0.97 }}
+                                                    onClick={() => navigate(`/aitutor?q=${encodeURIComponent(
+                                                        `Explain this C++ question in detail and why "${answer.correctAnswer}" is the correct answer.\n\nQuestion: ${answer.questionText}\nMy answer: ${answer.selectedOption}\nCorrect answer: ${answer.correctAnswer}`
+                                                    )}`)}
+                                                    style={{
+                                                        padding: '6px 14px',
+                                                        background: 'linear-gradient(135deg, #7C3AED, #EC4899)',
+                                                        color: '#FFFFFF',
+                                                        border: 'none',
+                                                        borderRadius: '8px',
+                                                        fontSize: '11px',
+                                                        fontWeight: 700,
+                                                        cursor: 'pointer',
+                                                        fontFamily: "'Inter', sans-serif",
+                                                        display: 'inline-flex',
+                                                        alignItems: 'center',
+                                                        gap: '5px',
+                                                        marginTop: '8px',
+                                                    }}
+                                                >
+                                                    <FiCpu size={12} /> Explain with AI
+                                                </motion.button>
+                                            )}
                                         </div>
                                     ))}
                                 </div>
@@ -586,6 +646,27 @@ const Quiz = () => {
                             <motion.button
                                 whileHover={{ scale: 1.04 }}
                                 whileTap={{ scale: 0.96 }}
+                                onClick={() => navigate(`/learn-practice?quizId=${quizId}`, { state: { questions: finalResult?.responses || [] } })}
+                                style={{
+                                    padding: '14px 28px',
+                                    background: colors.surface,
+                                    color: colors.text,
+                                    border: `1px solid ${colors.border}`,
+                                    borderRadius: '14px',
+                                    fontSize: '15px',
+                                    fontWeight: 600,
+                                    cursor: 'pointer',
+                                    fontFamily: "'Inter', sans-serif",
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    gap: '8px',
+                                }}
+                            >
+                                <FiBookOpen size={18} /> View Detailed Explanation
+                            </motion.button>
+                            <motion.button
+                                whileHover={{ scale: 1.04 }}
+                                whileTap={{ scale: 0.96 }}
                                 onClick={() => navigate('/dashboard')}
                                 style={{
                                     padding: '14px 28px',
@@ -612,11 +693,11 @@ const Quiz = () => {
     }
 
     // Quiz in progress
-    const progressPercent = (questionsAnswered / totalQuestions) * 100;
+    const progressPercent = Math.min((questionsAnswered / totalQuestions) * 100, 100);
     const isAllAnswered = questionsAnswered >= totalQuestions;
 
     return (
-        <div style={{ minHeight: '100vh', background: colors.bg }}>
+        <div className="quiz-live-shell" style={{ background: colors.bg }}>
             <Navbar />
 
             {/* Exit Confirmation Modal */}
@@ -726,14 +807,15 @@ const Quiz = () => {
                 )}
             </AnimatePresence>
 
-            <div style={{ maxWidth: '750px', margin: '0 auto', padding: '32px 24px' }}>
+            <main className="quiz-live-main">
+            <div className="quiz-live-layout">
                 
                 {/* Quiz Header with Exit Button */}
                 <div style={{
                     display: 'flex',
                     justifyContent: 'space-between',
                     alignItems: 'center',
-                    marginBottom: '16px',
+                    marginBottom: 'clamp(6px, 1.5vh, 14px)',
                 }}>
                     <motion.button
                         whileHover={{ scale: 1.05 }}
@@ -771,13 +853,15 @@ const Quiz = () => {
                 </div>
 
                 {/* Progress Bar */}
-                <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} style={{ marginBottom: '28px' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
+                <motion.div initial={{ opacity: 1, y: 0 }} animate={{ opacity: 1, y: 0 }} style={{ marginBottom: 'clamp(8px, 1.8vh, 16px)', flexShrink: 0 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
                         <span style={{ fontSize: '13px', fontWeight: 600, color: colors.textSecondary }}>
-                            Question {questionsAnswered + 1} of {totalQuestions}
+                            Completed {questionsAnswered} of {totalQuestions}
                             {isAllAnswered && <span style={{ color: colors.success, marginLeft: '8px' }}>✅ Complete!</span>}
                         </span>
-                        <span style={{ fontSize: '13px', fontWeight: 700, color: colors.primary }}>{Math.round(progressPercent)}%</span>
+                        <span style={{ fontSize: '13px', fontWeight: 700, color: colors.primary }}>
+                            {isAllAnswered ? 'Complete' : `Question ${questionsAnswered + 1}`} · {Math.round(progressPercent)}%
+                        </span>
                     </div>
                     <div style={{ width: '100%', height: '8px', background: colors.border, borderRadius: '4px', overflow: 'hidden' }}>
                         <motion.div 
@@ -794,19 +878,19 @@ const Quiz = () => {
                 </motion.div>
 
                 {/* Question Card */}
-                <motion.div key={currentQuestion?.questionId} initial={{ opacity: 0, x: 50 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.3 }}
-                    style={{ background: colors.surface, borderRadius: '24px', padding: '36px 32px', border: `1px solid ${colors.border}`, boxShadow: '0 4px 20px rgba(0,0,0,0.06)' }}>
+                <motion.div className="quiz-live-card" key={currentQuestion?.questionId} initial={{ opacity: 0, x: 50 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.3 }}
+                    style={{ background: colors.surface, borderRadius: '24px', padding: 'clamp(12px, 3vh, 28px) clamp(14px, 3vw, 28px)', border: `1px solid ${colors.border}`, boxShadow: '0 4px 20px rgba(0,0,0,0.06)' }}>
                     
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
                         <span style={{ padding: '6px 14px', borderRadius: '20px', fontSize: '12px', fontWeight: 600, background: `${getDifficultyColor(currentQuestion?.difficulty)}15`, color: getDifficultyColor(currentQuestion?.difficulty) }}>{currentQuestion?.difficulty}</span>
                         <span style={{ padding: '6px 14px', borderRadius: '20px', fontSize: '12px', fontWeight: 600, background: `${colors.primary}15`, color: colors.primary, textTransform: 'capitalize' }}>{currentQuestion?.concept}</span>
                     </div>
 
-                    <h2 style={{ fontSize: '20px', fontWeight: 700, color: colors.text, marginBottom: '28px', lineHeight: 1.5 }}>{currentQuestion?.text}</h2>
+                    <h2 style={{ fontSize: 'clamp(16px, 2.2vh, 20px)', fontWeight: 700, color: colors.text, marginBottom: 'clamp(10px, 2vh, 20px)', lineHeight: 1.45 }}>{currentQuestion?.text}</h2>
 
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                         {currentQuestion?.options?.map((option, i) => {
-                            let optionStyle = { padding: '16px 20px', borderRadius: '14px', border: `2px solid ${colors.border}`, background: colors.surface, cursor: 'pointer', fontSize: '15px', fontFamily: "'Inter', sans-serif", color: colors.text, textAlign: 'left', display: 'flex', alignItems: 'center', gap: '12px', transition: 'all 0.2s ease' };
+                            let optionStyle = { padding: 'clamp(8px, 1.6vh, 14px) clamp(10px, 2vw, 18px)', borderRadius: '14px', border: `2px solid ${colors.border}`, background: colors.surface, cursor: 'pointer', fontSize: 'clamp(13px, 1.7vh, 15px)', fontFamily: "'Inter', sans-serif", color: colors.text, textAlign: 'left', display: 'flex', alignItems: 'center', gap: '10px', transition: 'all 0.2s ease' };
                             if (showFeedback) {
                                 if (option === currentQuestion.correctAnswer) { optionStyle.border = `2px solid ${colors.success}`; optionStyle.background = `${colors.success}10`; }
                                 else if (option === selectedOption && !isCorrect) { optionStyle.border = `2px solid ${colors.error}`; optionStyle.background = `${colors.error}10`; }
@@ -827,13 +911,13 @@ const Quiz = () => {
                         <motion.button
                             style={{
                                 width: '100%',
-                                padding: '15px',
-                                marginTop: '24px',
+                                padding: 'clamp(10px, 1.8vh, 14px)',
+                                marginTop: 'clamp(10px, 2vh, 18px)',
                                 background: colors.border,
                                 color: colors.textSecondary,
                                 border: 'none',
                                 borderRadius: '14px',
-                                fontSize: '16px',
+                                fontSize: 'clamp(14px, 1.8vh, 16px)',
                                 fontWeight: 700,
                                 cursor: 'default',
                                 fontFamily: "'Inter', sans-serif",
@@ -849,13 +933,13 @@ const Quiz = () => {
                             disabled={!selectedOption}
                             style={{
                                 width: '100%',
-                                padding: '15px',
-                                marginTop: '24px',
+                                padding: 'clamp(10px, 1.8vh, 14px)',
+                                marginTop: 'clamp(10px, 2vh, 18px)',
                                 background: selectedOption ? 'linear-gradient(135deg, #2563EB, #0D9488)' : colors.border,
                                 color: selectedOption ? '#FFFFFF' : colors.textSecondary,
                                 border: 'none',
                                 borderRadius: '14px',
-                                fontSize: '16px',
+                                fontSize: 'clamp(14px, 1.8vh, 16px)',
                                 fontWeight: 700,
                                 cursor: selectedOption ? 'pointer' : 'default',
                                 fontFamily: "'Inter', sans-serif",
@@ -873,19 +957,18 @@ const Quiz = () => {
                 </motion.div>
 
                 {/* Question Counter Dots */}
-                <div style={{
-                    marginTop: '20px',
-                    display: 'flex',
-                    justifyContent: 'center',
-                    gap: '6px',
-                    flexWrap: 'wrap',
+                <div className="quiz-live-dots" style={{
+                    marginTop: 'clamp(8px, 1.5vh, 14px)',
+                    display: 'grid',
+                    gridTemplateColumns: `repeat(${totalQuestions}, minmax(0, 1fr))`,
+                    gap: '3px',
+                    flexShrink: 0,
                 }}>
-                    {Array.from({ length: Math.min(totalQuestions, 30) }).map((_, index) => (
+                    {Array.from({ length: totalQuestions }).map((_, index) => (
                         <div
                             key={index}
                             style={{
-                                width: '28px',
-                                height: '4px',
+                                height: '5px',
                                 borderRadius: '2px',
                                 background: index < questionsAnswered 
                                     ? (responses[index]?.isCorrect ? colors.success : colors.error)
@@ -896,6 +979,7 @@ const Quiz = () => {
                     ))}
                 </div>
             </div>
+            </main>
         </div>
     );
 };

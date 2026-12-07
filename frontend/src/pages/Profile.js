@@ -2,18 +2,15 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
-    FiUser, FiMail, FiAward, FiStar, FiTrendingUp,
-    FiArrowLeft, FiBarChart2, FiClock, FiZap,
-    FiBookOpen, FiTarget, FiShield, FiCpu,
-    FiCheckCircle, FiXCircle, FiCalendar, FiMapPin,
-    FiGlobe, FiSettings, FiLogOut, FiEdit2,
-    FiTrophy, FiUsers, FiCode, FiDownload,FiMessageSquare 
+    FiUser, FiMail, FiTrendingUp,
+    FiArrowLeft, FiBarChart2, FiClock,
+    FiTarget, FiCheckCircle, FiXCircle,
+    FiSettings, FiLogOut
 } from 'react-icons/fi';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import Navbar from '../components/Navbar';
 import { progressAPI } from '../services/api';
-import { toast } from 'react-toastify';
 
 const Profile = () => {
     const { user, logout } = useAuth();
@@ -22,6 +19,7 @@ const Profile = () => {
     const isDark = theme === 'dark';
     const [stats, setStats] = useState(null);
     const [loading, setLoading] = useState(true);
+    const [loadError, setLoadError] = useState('');
 
     const colors = {
         bg: isDark ? '#0F172A' : '#F8FAFC',
@@ -34,7 +32,6 @@ const Profile = () => {
         primary: '#2563EB',
         teal: '#0D9488',
         gold: '#D97706',
-        purple: '#7C3AED',
         emerald: '#059669',
         rose: '#EC4899',
     };
@@ -51,30 +48,36 @@ const Profile = () => {
 
     const fetchData = async () => {
         setLoading(true);
+        setLoadError('');
         try {
             const response = await progressAPI.getProgress();
-            if (response.data.success) {
-                setStats(response.data.data);
-            }
+            if (!response.data.success) throw new Error('Progress request was unsuccessful');
+            setStats(response.data.data);
         } catch (error) {
-            console.log('Loading data...');
+            console.error('Error loading profile progress:', error);
+            setLoadError('Unable to load your learning progress. Please try again.');
         } finally {
             setLoading(false);
         }
     };
 
-    const currentBadge = stats?.currentBadge || 'Beginner';
-    const badge = badgeConfig[currentBadge] || badgeConfig['Beginner'];
-
+    const currentBadge = stats?.currentBadge || 'Not earned';
+    const badge = badgeConfig[currentBadge] || { bg: '#F1F5F9', color: '#64748B', icon: '🎓', label: currentBadge, gradient: 'linear-gradient(135deg, #64748B, #475569)' };
+    const topicPerformance = stats?.topicPerformance || [];
+    const strengths = [...topicPerformance]
+        .filter(topic => topic.totalQuestions > 0 && topic.accuracy >= 70)
+        .sort((a, b) => b.accuracy - a.accuracy)
+        .slice(0, 3);
+    const weaknesses = [...topicPerformance]
+        .filter(topic => topic.totalQuestions > 0 && topic.accuracy < 60)
+        .sort((a, b) => a.accuracy - b.accuracy)
+        .slice(0, 3);
     const statsData = [
         { label: 'Total Quizzes', value: stats?.totalQuizzes || 0, icon: <FiBarChart2 size={16} />, color: colors.primary },
-        { label: 'Average Score', value: `${stats?.averageScore || 0}%`, icon: <FiTarget size={16} />, color: colors.gold },
-        { label: 'Highest Score', value: `${stats?.highestScore || 0}%`, icon: <FiTrendingUp size={16} />, color: colors.emerald },
-        { label: 'Learning Time', value: '2.5 hrs', icon: <FiClock size={16} />, color: colors.purple },
+        { label: 'Average Score', value: stats?.totalQuizzes ? `${stats.averageScore}%` : 'N/A', icon: <FiTarget size={16} />, color: colors.gold },
+        { label: 'Highest Score', value: stats?.totalQuizzes ? `${stats.highestScore}%` : 'N/A', icon: <FiTrendingUp size={16} />, color: colors.emerald },
+        { label: `Recent Average (${stats?.recentAttemptCount || 0}/5)`, value: stats?.recentAverageScore == null ? 'N/A' : `${stats.recentAverageScore}%`, icon: <FiTrendingUp size={16} />, color: colors.teal },
     ];
-
-    const strengths = ['Variables', 'Data Types', 'Control Flow'];
-    const weaknesses = ['Pointers', 'Memory Management', 'Templates'];
 
     if (loading) {
         return (
@@ -88,6 +91,18 @@ const Profile = () => {
                         borderRadius: '50%',
                         animation: 'spin 0.8s linear infinite',
                     }} />
+                </div>
+            </div>
+        );
+    }
+
+    if (loadError) {
+        return (
+            <div style={{ minHeight: '100vh', background: colors.bg }}>
+                <Navbar />
+                <div style={{ maxWidth: '600px', margin: '80px auto', padding: '24px', textAlign: 'center', color: colors.text }}>
+                    <p>{loadError}</p>
+                    <button onClick={fetchData} style={{ marginTop: '16px', padding: '10px 18px', cursor: 'pointer' }}>Retry</button>
                 </div>
             </div>
         );
@@ -242,7 +257,7 @@ const Profile = () => {
                                 {user?.name || 'Student'}
                             </h2>
                             <p style={{ fontSize: '14px', color: colors.textSecondary, display: 'flex', alignItems: 'center', gap: '6px' }}>
-                                <FiMail size={14} /> {user?.email || 'student@example.com'}
+                                <FiMail size={14} /> {user?.email || '—'}
                             </p>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginTop: '6px' }}>
                                 <span style={{
@@ -255,16 +270,6 @@ const Profile = () => {
                                 }}>
                                     {badge.label}
                                 </span>
-                                <span style={{
-                                    padding: '3px 12px',
-                                    borderRadius: '12px',
-                                    background: 'rgba(37,99,235,0.1)',
-                                    color: colors.primary,
-                                    fontSize: '12px',
-                                    fontWeight: 600,
-                                }}>
-                                    Level {Math.floor((stats?.totalQuizzes || 0) / 5) + 1}
-                                </span>
                             </div>
                         </div>
                     </div>
@@ -276,37 +281,11 @@ const Profile = () => {
                             border: `1px solid ${colors.border}`,
                             textAlign: 'center',
                         }}>
-                            <span style={{ fontSize: '20px' }}>⭐</span>
-                            <p style={{ fontSize: '20px', fontWeight: 700, color: colors.text }}>
-                                {stats?.totalQuizzes || 0}
-                            </p>
-                            <p style={{ fontSize: '11px', color: colors.textMuted }}>Quizzes</p>
-                        </div>
-                        <div style={{
-                            padding: '12px 20px',
-                            borderRadius: '12px',
-                            background: isDark ? 'rgba(255,255,255,0.03)' : '#F8FAFC',
-                            border: `1px solid ${colors.border}`,
-                            textAlign: 'center',
-                        }}>
                             <span style={{ fontSize: '20px' }}>🏆</span>
                             <p style={{ fontSize: '20px', fontWeight: 700, color: colors.text }}>
-                                {stats?.currentBadge || 'Beginner'}
+                                {currentBadge}
                             </p>
                             <p style={{ fontSize: '11px', color: colors.textMuted }}>Badge</p>
-                        </div>
-                        <div style={{
-                            padding: '12px 20px',
-                            borderRadius: '12px',
-                            background: isDark ? 'rgba(255,255,255,0.03)' : '#F8FAFC',
-                            border: `1px solid ${colors.border}`,
-                            textAlign: 'center',
-                        }}>
-                            <span style={{ fontSize: '20px' }}>🔥</span>
-                            <p style={{ fontSize: '20px', fontWeight: 700, color: colors.text }}>
-                                16
-                            </p>
-                            <p style={{ fontSize: '11px', color: colors.textMuted }}>Day Streak</p>
                         </div>
                     </div>
                 </motion.div>
@@ -379,7 +358,7 @@ const Profile = () => {
                             <FiCheckCircle size={18} color={colors.emerald} /> Strengths
                         </h3>
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-                            {strengths.map((s, i) => (
+                            {strengths.length ? strengths.map((topic, i) => (
                                 <span key={i} style={{
                                     padding: '6px 14px',
                                     borderRadius: '20px',
@@ -388,9 +367,9 @@ const Profile = () => {
                                     fontSize: '13px',
                                     fontWeight: 500,
                                 }}>
-                                    ✅ {s}
+                                    ✅ {topic.concept} ({topic.accuracy}%)
                                 </span>
-                            ))}
+                            )) : <span style={{ color: colors.textMuted, fontSize: '13px' }}>Complete quizzes to identify your strongest topics.</span>}
                         </div>
                     </motion.div>
 
@@ -409,7 +388,7 @@ const Profile = () => {
                             <FiXCircle size={18} color={colors.rose} /> Areas for Improvement
                         </h3>
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-                            {weaknesses.map((w, i) => (
+                            {weaknesses.length ? weaknesses.map((topic, i) => (
                                 <span key={i} style={{
                                     padding: '6px 14px',
                                     borderRadius: '20px',
@@ -418,9 +397,9 @@ const Profile = () => {
                                     fontSize: '13px',
                                     fontWeight: 500,
                                 }}>
-                                    📚 {w}
+                                    📚 {topic.concept} ({topic.accuracy}%)
                                 </span>
-                            ))}
+                            )) : <span style={{ color: colors.textMuted, fontSize: '13px' }}>No topics need extra practice yet.</span>}
                         </div>
                     </motion.div>
                 </div>
@@ -441,12 +420,7 @@ const Profile = () => {
                         <FiClock size={18} color={colors.gold} /> Recent Activity
                     </h3>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                        {[
-                            { icon: <FiCheckCircle size={14} color={colors.emerald} />, text: 'Completed Quiz - 85%', time: 'Today, 2:30 PM' },
-                            { icon: <FiMessageSquare size={14} color={colors.primary} />, text: 'AI Conversation: Pointers', time: 'Yesterday, 4:15 PM' },
-                            { icon: <FiAward size={14} color={colors.gold} />, text: 'Achievement Unlocked: First Steps', time: 'Yesterday, 10:00 AM' },
-                            { icon: <FiBookOpen size={14} color={colors.purple} />, text: 'Started new topic: Arrays', time: '2 days ago, 8:30 PM' },
-                        ].map((activity, i) => (
+                        {(stats?.attempts || []).slice(0, 4).map((attempt, i) => (
                             <div key={i} style={{
                                 display: 'flex',
                                 alignItems: 'center',
@@ -456,11 +430,18 @@ const Profile = () => {
                                 background: isDark ? 'rgba(255,255,255,0.02)' : '#F8FAFC',
                                 border: `1px solid ${colors.border}`,
                             }}>
-                                {activity.icon}
-                                <span style={{ fontSize: '13px', color: colors.text, flex: 1 }}>{activity.text}</span>
-                                <span style={{ fontSize: '11px', color: colors.textMuted }}>{activity.time}</span>
+                                <FiCheckCircle size={14} color={colors.emerald} />
+                                <span style={{ fontSize: '13px', color: colors.text, flex: 1 }}>
+                                    Completed quiz: {attempt.score}% ({attempt.correctAnswers}/{attempt.totalQuestions} correct)
+                                </span>
+                                <span style={{ fontSize: '11px', color: colors.textMuted }}>
+                                    {new Date(attempt.completedAt).toLocaleString()}
+                                </span>
                             </div>
                         ))}
+                        {(!stats?.attempts || stats.attempts.length === 0) && (
+                            <p style={{ color: colors.textMuted, fontSize: '13px' }}>Your completed quizzes will appear here.</p>
+                        )}
                     </div>
                 </motion.div>
 

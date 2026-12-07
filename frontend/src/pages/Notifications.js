@@ -5,7 +5,6 @@ import {
     FiBell, FiCheck, FiCheckCircle, FiArrowLeft,
     FiClock, FiAward, FiZap, FiBookOpen, FiAlertCircle
 } from 'react-icons/fi';
-import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import Navbar from '../components/Navbar';
 import { notificationAPI } from '../services/api';

@@ -1,4 +1,5 @@
 const express = require('express');
+const mongoose = require('mongoose');
 const User = require('../models/User');
 const Attempt = require('../models/Attempt');
 const Recommendation = require('../models/Recommendation');
@@ -65,6 +66,24 @@ router.get('/users', async (req, res) => {
             success: false,
             message: 'Server error while fetching users'
         });
+    }
+});
+
+// ============================================
+// GET /api/admin/report-users
+// Compact directory for the searchable reports user picker
+// ============================================
+router.get('/report-users', async (req, res) => {
+    try {
+        const users = await User.find()
+            .select('_id name email role isActive')
+            .sort({ name: 1, email: 1 })
+            .lean();
+
+        res.status(200).json({ success: true, data: { users } });
+    } catch (error) {
+        console.error('Admin report users error:', error.message);
+        res.status(500).json({ success: false, message: 'Server error while loading report users' });
     }
 });
 
@@ -241,12 +260,68 @@ router.delete('/users/:id', async (req, res) => {
 });
 
 // ============================================
+// GET /api/admin/stats
+// Dashboard overview statistics
+// ============================================
+router.get('/stats', async (req, res) => {
+    try {
+        const [totalUsers, activeUsers, studentCount, adminCount, totalAttempts, avgScoreResult, badgeDistribution] = await Promise.all([
+            User.countDocuments(),
+            User.countDocuments({ isActive: true }),
+            User.countDocuments({ role: 'student' }),
+            User.countDocuments({ role: 'admin' }),
+            Attempt.countDocuments(),
+            Attempt.aggregate([
+                { $group: { _id: null, average: { $avg: '$score' } } }
+            ]),
+            Attempt.aggregate([
+                { $group: { _id: '$badgeEarned', count: { $sum: 1 } } }
+            ])
+        ]);
+
+        const averageScore = avgScoreResult.length > 0
+            ? Math.round(avgScoreResult[0].average * 10) / 10
+            : 0;
+
+        const report = {
+            totalAttempts,
+            averageScore,
+            badgeDistribution: badgeDistribution.map(item => ({
+                badge: item._id,
+                count: item.count,
+            })),
+        };
+
+        res.status(200).json({
+            success: true,
+            data: {
+                totalUsers,
+                activeUsers,
+                inactiveUsers: totalUsers - activeUsers,
+                totalStudents: studentCount,
+                totalAdmins: adminCount,
+                totalAttempts,
+                averageScore,
+                badgeDistribution: report.badgeDistribution,
+                report,
+            }
+        });
+    } catch (error) {
+        console.error('Admin stats error:', error.message);
+        res.status(500).json({
+            success: false,
+            message: 'Server error while fetching admin stats'
+        });
+    }
+});
+
+// ============================================
 // POST /api/admin/reports
 // Generate system reports
 // ============================================
 router.post('/reports', async (req, res) => {
     try {
-        const { reportType, startDate, endDate } = req.body;
+        const { reportType, startDate, endDate, userId } = req.body;
 
         // Build date filter
         const dateFilter = {};
@@ -255,6 +330,18 @@ router.post('/reports', async (req, res) => {
                 $gte: new Date(startDate),
                 $lte: new Date(endDate)
             };
+        }
+
+        const attemptFilter = { ...dateFilter };
+        if (userId && ['quiz_stats', 'topic_performance'].includes(reportType)) {
+            if (!mongoose.Types.ObjectId.isValid(userId)) {
+                return res.status(400).json({ success: false, message: 'Invalid user ID' });
+            }
+            const reportUser = await User.findById(userId).select('_id');
+            if (!reportUser) {
+                return res.status(404).json({ success: false, message: 'User not found' });
+            }
+            attemptFilter.userId = reportUser._id;
         }
 
         let reportData = {};
@@ -278,9 +365,9 @@ router.post('/reports', async (req, res) => {
 
             case 'quiz_stats':
                 // Quiz statistics
-                const totalAttempts = await Attempt.countDocuments(dateFilter);
+                const totalAttempts = await Attempt.countDocuments(attemptFilter);
                 const avgScoreResult = await Attempt.aggregate([
-                    { $match: dateFilter },
+                    { $match: attemptFilter },
                     { $group: { _id: null, average: { $avg: '$score' } } }
                 ]);
                 const averageScore = avgScoreResult.length > 0
@@ -288,7 +375,7 @@ router.post('/reports', async (req, res) => {
                     : 0;
 
                 const badgeDistribution = await Attempt.aggregate([
-                    { $match: dateFilter },
+                    { $match: attemptFilter },
                     { $group: { _id: '$badgeEarned', count: { $sum: 1 } } }
                 ]);
 
@@ -303,9 +390,9 @@ router.post('/reports', async (req, res) => {
                 break;
 
             case 'topic_performance':
-                // Overall topic performance across all users
+                // Topic performance across all users or the selected user.
                 const topicStats = await Attempt.aggregate([
-                    { $match: dateFilter },
+                    { $match: attemptFilter },
                     { $unwind: '$responses' },
                     { $group: {
                         _id: '$responses.concept',

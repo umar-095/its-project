@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { FiMail, FiLock, FiEye, FiEyeOff, FiArrowRight, FiCheck, FiArrowLeft, FiShield, FiKey } from 'react-icons/fi';
 import { toast } from 'react-toastify';
@@ -15,8 +15,12 @@ const ForgotPassword = () => {
     const [showPassword, setShowPassword] = useState(false);
     const [loading, setLoading] = useState(false);
     const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
+    const [resetToken, setResetToken] = useState('');
 
     const navigate = useNavigate();
+    const [searchParams] = useSearchParams();
+    const role = searchParams.get('role') === 'admin' ? 'admin' : 'student';
+    const accountLabel = role === 'admin' ? 'admin' : 'student';
 
     useEffect(() => {
         const handleMouse = (e) => setMousePos({ x: e.clientX, y: e.clientY });
@@ -41,8 +45,8 @@ const ForgotPassword = () => {
         }
         setLoading(true);
         try {
-            await authAPI.forgotPassword(email);
-            toast.success('Reset code sent to your email!');
+            await authAPI.forgotPassword(email, role);
+            toast.success('If an account matches those details, a reset code will be sent.');
             setStep(2);
         } catch (error) {
             toast.error(error.response?.data?.message || 'Failed to send code');
@@ -51,13 +55,21 @@ const ForgotPassword = () => {
         }
     };
 
-    // Just move to step 3 — OTP verification happens in reset-password
-    const handleVerifyOTP = () => {
+    const handleVerifyOTP = async () => {
         if (otp.length !== 6) {
             toast.error('Please enter the 6-digit code');
             return;
         }
-        setStep(3);
+        setLoading(true);
+        try {
+            const response = await authAPI.verifyResetOTP({ email, otp, role });
+            setResetToken(response.data.resetToken);
+            setStep(3);
+        } catch (error) {
+            toast.error(error.response?.data?.message || 'Unable to verify reset code');
+        } finally {
+            setLoading(false);
+        }
     };
 
     const handleResetPassword = async () => {
@@ -65,9 +77,9 @@ const ForgotPassword = () => {
         if (newPassword !== confirmPassword) { toast.error('Passwords do not match'); return; }
         setLoading(true);
         try {
-            await authAPI.resetPassword({ email, otp, newPassword });
+            await authAPI.resetPassword({ resetToken, newPassword, role });
             toast.success('Password reset successfully! Please login.');
-            navigate('/login');
+            navigate(`/login?role=${role}`);
         } catch (error) {
             toast.error(error.response?.data?.message || 'Reset failed');
         } finally {
@@ -107,7 +119,7 @@ const ForgotPassword = () => {
                 {step === 1 && (
                     <>
                         <h2 style={{ fontSize: '26px', fontWeight: 800, color: '#0F172A', textAlign: 'center', marginBottom: '4px' }}>Forgot Password?</h2>
-                        <p style={{ fontSize: '14px', color: '#334155', textAlign: 'center', marginBottom: '24px' }}>Enter your email and we'll send you a reset code</p>
+                        <p style={{ fontSize: '14px', color: '#334155', textAlign: 'center', marginBottom: '24px' }}>Reset the password for your {accountLabel} account. If the email matches, we’ll send a code.</p>
                         <div style={{ position: 'relative', marginBottom: '20px' }}>
                             <FiMail style={{ position: 'absolute', left: '16px', top: '50%', transform: 'translateY(-50%)', color: '#0EA5E9', fontSize: '18px', zIndex: 1 }} />
                             <input type="email" placeholder="Your email address" value={email} onChange={(e) => setEmail(e.target.value)}
@@ -130,10 +142,10 @@ const ForgotPassword = () => {
                             <input type="text" placeholder="000000" maxLength="6" value={otp} onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
                                 style={{ width: '100%', padding: '14px 16px 14px 48px', background: 'rgba(255,255,255,0.6)', border: '2px solid rgba(255,255,255,0.8)', borderRadius: '14px', fontSize: '22px', letterSpacing: '12px', fontFamily: "'Inter', sans-serif", color: '#0F172A', outline: 'none', textAlign: 'center' }} />
                         </div>
-                        <motion.button type="button" disabled={otp.length !== 6} onClick={handleVerifyOTP}
+                        <motion.button type="button" disabled={otp.length !== 6 || loading} onClick={handleVerifyOTP}
                             whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}
                             style={{ width: '100%', padding: '14px', background: 'linear-gradient(135deg, #059669, #10B981)', color: '#FFFFFF', border: 'none', borderRadius: '14px', fontSize: '15px', fontWeight: 700, cursor: 'pointer', fontFamily: "'Inter', sans-serif", display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '10px', boxShadow: '0 8px 25px rgba(5,150,105,0.4)', opacity: otp.length === 6 ? 1 : 0.6 }}>
-                            Next <FiArrowRight size={18} />
+                            {loading ? 'Verifying...' : <>Verify code <FiArrowRight size={18} /></>}
                         </motion.button>
                         <button type="button" onClick={() => { setStep(1); setOtp(''); }} style={{ background: 'none', border: 'none', color: '#0EA5E9', cursor: 'pointer', fontSize: '14px', fontWeight: 600, fontFamily: "'Inter', sans-serif", display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', marginTop: '16px', width: '100%' }}><FiArrowLeft size={16} /> Back</button>
                     </>
@@ -171,7 +183,7 @@ const ForgotPassword = () => {
                 )}
 
                 <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.7 }} style={{ textAlign: 'center', marginTop: '20px', fontSize: '14px', color: '#334155' }}>
-                    Remember your password?{' '}<Link to="/login" style={{ color: '#0284C7', fontWeight: 600, textDecoration: 'none' }}>Sign in</Link>
+                    Remember your password?{' '}<Link to={`/login?role=${role}`} style={{ color: '#0284C7', fontWeight: 600, textDecoration: 'none' }}>Sign in as {accountLabel}</Link>
                 </motion.p>
             </motion.div>
         </div>

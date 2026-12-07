@@ -15,7 +15,9 @@ const notificationRoutes = require('./routes/notification');
 const feedbackRoutes = require('./routes/feedback');
 const settingsRoutes = require('./routes/settings');
 const auditLogRoutes = require('./routes/auditLog');
-const aiTutorRoutes = require('./routes/aiTutor');   // ← NEW: AI Tutor
+const aiTutorRoutes = require('./routes/aiTutor');
+const explanationRoutes = require('./routes/explanation');
+const explanationsRoutes = require('./routes/explanations');
 
 // Import Socket.IO setup
 const { initSocket, sendNotification } = require('./socket/socket');
@@ -29,7 +31,7 @@ const server = http.createServer(app);
 const io = initSocket(server);
 
 // Middleware
-app.use(cors());
+app.use(cors({ origin: process.env.FRONTEND_URL || 'http://localhost:3000' }));
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true }));
 app.use(morgan('dev'));
@@ -50,7 +52,9 @@ app.use('/api/notifications', notificationRoutes);
 app.use('/api/feedback', feedbackRoutes);
 app.use('/api/settings', settingsRoutes);
 app.use('/api/audit', auditLogRoutes);
-app.use('/api/ai', aiTutorRoutes);   // ← NEW: AI Tutor routes
+app.use('/api/ai', aiTutorRoutes);
+app.use('/api/explanation', explanationRoutes);
+app.use('/api/explanations', explanationsRoutes);
 
 // ============================================
 // Root / Health check

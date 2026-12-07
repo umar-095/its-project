@@ -1,16 +1,7 @@
 import React from 'react';
-import { useTheme } from '../context/ThemeContext';
 
 const MainLogo = ({ width = 300, height = 60 }) => {
-    const { theme } = useTheme();
-    const isDark = theme === 'dark';
-
     const angles = [0, 45, 90, 135, 180, 225, 270, 315];
-
-    const colors = {
-        text: isDark ? '#F1F5F9' : '#121e56',
-        subtext: isDark ? '#94A3B8' : '#64748B',
-    };
 
     return (
         <svg

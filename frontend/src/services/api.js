@@ -1,7 +1,7 @@
 import axios from 'axios';
 
 const api = axios.create({
-    baseURL: 'http://localhost:5000/api',
+    baseURL: process.env.REACT_APP_API_URL || 'http://localhost:5000/api',
     headers: { 'Content-Type': 'application/json' }
 });
 
@@ -34,7 +34,8 @@ export const authAPI = {
     register: (data) => api.post('/auth/register', data),
     login: (data) => api.post('/auth/login', data),
     getProfile: () => api.get('/auth/me'),
-    forgotPassword: (email) => api.post('/auth/forgot-password', { email }),
+    forgotPassword: (email, role) => api.post('/auth/forgot-password', { email, role }),
+    verifyResetOTP: (data) => api.post('/auth/verify-reset-otp', data),
     resetPassword: (data) => api.post('/auth/reset-password', data),
     changePassword: (data) => api.post('/auth/change-password', data),
     updateProfile: (data) => api.put('/auth/update-profile', data),
@@ -48,7 +49,9 @@ export const quizAPI = {
     getQuiz: (topic) => api.get(`/quiz/start?topic=${topic || 'C%2B%2B'}`),
     
     // Start a new quiz session
-    start: (topic) => api.get(`/quiz/start?topic=${topic || 'C%2B%2B'}`),
+    start: (options = { topic: 'C++' }) => api.get('/quiz/start', {
+        params: typeof options === 'string' ? { topic: options } : options,
+    }),
     
     // Evaluate a single answer (optional, for real-time feedback)
     evaluate: (data) => api.post('/quiz/evaluate', data),
@@ -87,7 +90,7 @@ export const progressAPI = {
 // RECOMMENDATION APIs
 // ============================================
 export const recommendationAPI = {
-    // Generate AI recommendations
+    // Generate weak-topic resource recommendations
     generate: (data = {}) => api.post('/recommendations/generate', data),
     
     // Get existing recommendations
@@ -98,6 +101,20 @@ export const recommendationAPI = {
     
     // Get recommendations by topic
     getByTopic: (topic) => api.get(`/recommendations/topic/${topic}`),
+};
+
+// ============================================
+// EXPLANATION APIs
+// ============================================
+export const explanationAPI = {
+    generate: (data = {}) => api.post('/explanation/generate', data),
+    batch: (questions = []) => api.post('/explanation/batch', { questions }),
+    byQuestion: (questionText, correctAnswer) => api.get('/explanation/by-question', {
+        params: { questionText, correctAnswer }
+    }),
+    cacheStats: () => api.get('/explanation/cache-stats'),
+    generateForAttempt: (attemptId, questionId) => api.post('/explanations/generate', { attemptId, questionId }),
+    getForAttempt: (attemptId) => api.get(`/explanations/attempt/${attemptId}`),
 };
 
 // ============================================
@@ -140,6 +157,7 @@ export const feedbackAPI = {
 export const adminAPI = {
     // User management
     getUsers: (params) => api.get('/admin/users', { params }),
+    getReportUsers: () => api.get('/admin/report-users'),
     getUser: (id) => api.get(`/admin/users/${id}`),
     updateUser: (id, data) => api.put(`/admin/users/${id}`, data),
     deactivateUser: (id) => api.patch(`/admin/users/${id}/deactivate`),
@@ -237,8 +255,7 @@ export const aiAPI = {
     
     // Get streaming URL — used with fetch + ReadableStream (not axios)
     // because axios doesn't support SSE streaming in browser
-    getStreamUrl: (endpoint) => `http://localhost:5000/api/ai/${endpoint}`,
-};
+getStreamUrl: (endpoint) => `${process.env.REACT_APP_API_URL || 'http://localhost:5000/api'}/ai/${endpoint}`,};
 
 // ============================================
 // EXPORT ALL APIS

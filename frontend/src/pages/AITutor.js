@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
     FiPlus, FiMessageSquare, FiTrash2, FiBookmark,
@@ -17,6 +17,7 @@ import { toast } from 'react-toastify';
 
 const AITutor = () => {
     const navigate = useNavigate();
+    const [searchParams, setSearchParams] = useSearchParams();
     const { theme } = useTheme();
     const { token } = useAuth();
     const isDark = theme === 'dark';
@@ -33,7 +34,6 @@ const AITutor = () => {
     const [mode, setMode] = useState('normal');
     const [menuOpenId, setMenuOpenId] = useState(null);
     const [loadingChats, setLoadingChats] = useState(true);
-    const [studentLevel] = useState('Intermediate');
     const [generatingQuiz, setGeneratingQuiz] = useState(false);
 
     const messagesEndRef = useRef(null);
@@ -159,7 +159,6 @@ const AITutor = () => {
                     message: text,
                     chatId: currentChatIdRef.current,
                     mode: usedMode,
-                    studentLevel,
                     freshContext, // ⭐ NAYA — backend history ignore karega
                 }),
                 signal: abortControllerRef.current.signal,
@@ -251,6 +250,20 @@ const AITutor = () => {
         }
     };
 
+    useEffect(() => {
+        const initialQ = searchParams.get('q');
+        if (initialQ && !isStreaming) {
+            const timer = setTimeout(() => {
+                handleSend(decodeURIComponent(initialQ));
+                const nextParams = new URLSearchParams(searchParams);
+                nextParams.delete('q');
+                setSearchParams(nextParams, { replace: true });
+            }, 600);
+            return () => clearTimeout(timer);
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+
     const handleRegenerate = async () => {
         if (isStreaming || messages.length < 2) return;
 
@@ -333,21 +346,18 @@ const AITutor = () => {
         try {
             const res = await aiAPI.generateQuiz({
                 topic,
-                difficulty: studentLevel,
                 count: 5,
             });
 
-            if (res.data.success && Array.isArray(res.data.data) && res.data.data.length > 0) {
-                localStorage.setItem('ai-generated-quiz', JSON.stringify({
-                    topic,
-                    questions: res.data.data,
-                    generatedAt: new Date().toISOString(),
-                }));
-
-                toast.success(`✅ Generated ${res.data.data.length} questions! Redirecting...`);
+            const generatedQuiz = res.data.data;
+            if (res.data.success && generatedQuiz?.quizId && generatedQuiz.questionCount > 0) {
+                const personalization = generatedQuiz.basedOnPerformance
+                    ? `matched to your recent results (${generatedQuiz.difficulty})`
+                    : `created at ${generatedQuiz.difficulty} difficulty`;
+                toast.success(`Generated ${generatedQuiz.questionCount} questions, ${personalization}.`);
 
                 setTimeout(() => {
-                    navigate('/quiz?source=ai');
+                    navigate(`/quiz?source=ai&quizId=${encodeURIComponent(generatedQuiz.quizId)}`);
                 }, 1200);
             } else {
                 toast.error(res.data.message || 'Failed to generate quiz. Please try again.');
@@ -474,7 +484,7 @@ const AITutor = () => {
                                                     AI Tutor
                                                 </p>
                                                 <p style={{ fontSize: '10px', color: colors.textMuted, margin: 0 }}>
-                                                    Synthesis Clone™
+                                                    Google Gemini
                                                 </p>
                                             </div>
                                         </div>
@@ -639,7 +649,7 @@ const AITutor = () => {
                                     textAlign: 'center',
                                 }}>
                                     <FiZap size={11} style={{ display: 'inline', marginRight: '4px' }} />
-                                    Synthesis Clone™ v1.0
+                                    ITS AI Tutor
                                 </div>
                             </motion.aside>
                         </>

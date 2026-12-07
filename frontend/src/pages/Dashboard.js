@@ -1,14 +1,13 @@
-import React, { useEffect, useState, useRef } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
-    FiPlay, FiTrendingUp, FiAward, FiTarget,
+    FiTrendingUp, FiAward, FiTarget,
     FiStar, FiZap, FiCpu, FiArrowRight, FiBarChart2,
-    FiActivity, FiHexagon, FiCalendar, FiBookOpen,
-    FiHelpCircle, FiChevronDown, FiMail, FiMapPin,
-    FiShield, FiLayers, FiMonitor, FiGlobe,
-    FiSend, FiMessageSquare, FiCheckCircle, FiClock,
-    FiUser, FiRefreshCw, FiPhone, FiTrendingDown
+    FiBookOpen,
+    FiHelpCircle, FiChevronDown,
+    FiSend, FiMessageSquare, FiClock,
+    FiTrendingDown
 } from 'react-icons/fi';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
@@ -25,6 +24,7 @@ const Dashboard = () => {
     const navigate = useNavigate();
     const [stats, setStats] = useState(null);
     const [loading, setLoading] = useState(true);
+    const [progressError, setProgressError] = useState('');
     const [openFaq, setOpenFaq] = useState(null);
     const [feedbacks, setFeedbacks] = useState([]);
     const [feedbackForm, setFeedbackForm] = useState({ rating: 5, message: '' });
@@ -56,10 +56,13 @@ const Dashboard = () => {
         setLoading(true);
         try {
             const response = await progressAPI.getProgress();
-            if (response.data.success) {
-                setStats(response.data.data);
-            }
-        } catch (error) { console.log('Loading...'); }
+            if (!response.data.success) throw new Error('Progress request was unsuccessful');
+            setStats(response.data.data);
+            setProgressError('');
+        } catch (error) {
+            console.error('Error loading dashboard progress:', error);
+            setProgressError('Progress data is currently unavailable.');
+        }
         finally {
             setLoading(false);
         }
@@ -122,7 +125,7 @@ const Dashboard = () => {
         if (attempts.length === 0) {
             navigate('/quiz');
         } else {
-            navigate('/recommendations');
+            navigate('/learn-practice');
         }
     };
 
@@ -135,14 +138,14 @@ const Dashboard = () => {
         'Advanced': { bg: '#EFF6FF', color: '#2563EB', border: '#BFDBFE', icon: '👑', label: 'Advanced' },
     };
 
-    const currentBadge = stats?.currentBadge || 'Beginner';
-    const badge = badgeConfig[currentBadge] || badgeConfig['Beginner'];
+    const currentBadge = progressError ? '—' : (stats?.currentBadge || 'Not earned');
+    const badge = badgeConfig[currentBadge] || { bg: '#F1F5F9', color: '#64748B' };
 
     const realStats = [
-        { icon: <FiTarget size={20} />, label: 'Total Quizzes', value: stats?.totalQuizzes || 0, color: '#2563EB', bg: '#EFF6FF' },
-        { icon: <FiStar size={20} />, label: 'Average Score', value: `${stats?.averageScore || 0}%`, color: '#D97706', bg: '#FFFBEB' },
+        { icon: <FiTarget size={20} />, label: 'Total Quizzes', value: progressError ? '—' : (stats?.totalQuizzes || 0), color: '#2563EB', bg: '#EFF6FF' },
+        { icon: <FiStar size={20} />, label: 'Average Score', value: progressError ? '—' : (hasAttempts ? `${stats.averageScore}%` : 'N/A'), color: '#D97706', bg: '#FFFBEB' },
         { icon: <FiAward size={20} />, label: 'Current Badge', value: currentBadge, color: badge.color, bg: badge.bg },
-        { icon: <FiTrendingUp size={20} />, label: 'Highest Score', value: `${stats?.highestScore || 0}%`, color: '#059669', bg: '#ECFDF5' },
+        { icon: <FiTrendingUp size={20} />, label: 'Highest Score', value: progressError ? '—' : (hasAttempts ? `${stats.highestScore}%` : 'N/A'), color: '#059669', bg: '#ECFDF5' },
     ];
 
     const colors = {
@@ -226,7 +229,7 @@ const Dashboard = () => {
                             </span>
                         </h1>
                         <p style={{ fontSize: '17px', color: 'rgba(255,255,255,0.8)', marginBottom: '30px', lineHeight: 1.7, maxWidth: '520px' }}>
-                            Adaptive quizzes, real‑time AI explanations, and personalized learning paths — all powered by intelligent technology that adapts to you.
+                            Adaptive quizzes, on-demand Gemini explanations, and resources selected from your recent quiz results.
                         </p>
                         <div style={{ display: 'flex', gap: '14px', flexWrap: 'wrap' }}>
                             <motion.button
@@ -477,7 +480,7 @@ const Dashboard = () => {
                             transition: 'all 0.3s ease',
                         }}
                     >
-                        {hasAttempts ? 'View Recommendations' : 'Start First Quiz'} <FiArrowRight size={16} />
+                        {hasAttempts ? 'Open Learn & Practice' : 'Start First Quiz'} <FiArrowRight size={16} />
                     </motion.button>
                 </motion.div>
 
@@ -727,10 +730,10 @@ const Dashboard = () => {
                         </h3>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                             {[
-                                { q: 'What is ITS?', a: 'ITS is an AI‑powered adaptive learning platform for C++ programming. It personalizes your education through intelligent quizzes, real‑time Synthesis Clone™ explanations, and smart recommendations tailored to your knowledge level.' },
-                                { q: 'How does Synthesis Clone work?', a: 'Synthesis Clone™ uses machine learning to generate explanations based on your badge level, past mistakes, and learning style. It creates personalized definitions, worked examples, and problem‑solving strategies.' },
-                                { q: 'Is my data secure?', a: 'Absolutely. All data is AES‑256 encrypted via HTTPS/TLS 1.3. Passwords are bcrypt‑hashed. We implement role‑based access control and never share your personal information with third parties.' },
-                                { q: 'How does adaptive difficulty work?', a: 'Our engine analyzes your cumulative score in real‑time. Above 80% moves you to Advanced questions, 50‑79% keeps Intermediate, and below 50% shifts to Beginner. Your final score determines your proficiency badge.' },
+                                { q: 'What is ITS?', a: 'ITS combines a Gemini-backed C++ Tutor, an adaptive quiz bank, progress tracking, and topic resources selected from recent quiz results.' },
+                                { q: 'How is the AI Tutor personalized?', a: 'When saved quiz history is available, the Tutor receives aggregate topic accuracy from up to five recent attempts. It does not infer learning style or use a profile level.' },
+                                { q: 'Where are AI requests processed?', a: 'AI chat and explanation prompts are sent to Google Gemini by the backend. Avoid entering sensitive information in prompts.' },
+                                { q: 'How does adaptive difficulty work?', a: 'Regular quizzes start with intermediate questions. After three answers, the current quiz score determines the target difficulty; if that difficulty has no remaining questions, the quiz uses another available question.' },
                             ].map((faq, i) => (
                                 <div key={i} style={{
                                     border: `1px solid ${colors.border}`,
@@ -816,7 +819,7 @@ const Dashboard = () => {
                                 <MainLogo width={220} height={45} />
                                 <p style={{ fontSize: '13px', color: '#94A3B8', marginTop: '14px', lineHeight: 1.7 }}>
                                     AI‑powered adaptive learning for C++ programming with intelligent quizzes,
-                                    real‑time explanations, and personalized recommendations.
+                                    on-demand explanations and recommendations based on recent quiz results.
                                 </p>
                             </div>
                             <div>
@@ -827,7 +830,7 @@ const Dashboard = () => {
                                     {[
                                         { label: 'Start Quiz', icon: <FiZap size={14} />, onClick: () => navigate('/quiz') },
                                         { label: 'Progress', icon: <FiBarChart2 size={14} />, onClick: () => navigate('/progress') },
-                                        { label: 'Resources', icon: <FiBookOpen size={14} />, onClick: () => navigate('/recommendations') },
+                                        { label: 'Learn & Practice', icon: <FiBookOpen size={14} />, onClick: () => navigate('/learn-practice') },
                                         { label: 'About', icon: <FiHelpCircle size={14} />, onClick: () => navigate('/about') }
                                     ].map((link, i) => (
                                         <button
@@ -867,13 +870,7 @@ const Dashboard = () => {
                                 </h4>
                                 <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                                     <p style={{ fontSize: '13px', color: '#94A3B8', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                        <FiMail size={14} /> its.support@example.com
-                                    </p>
-                                    <p style={{ fontSize: '13px', color: '#94A3B8', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                        <FiPhone size={14} /> 03296824960
-                                    </p>
-                                    <p style={{ fontSize: '13px', color: '#94A3B8', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                        <FiGlobe size={14} /> Pakistan
+                                        For support, contact your course administrator through your institution's official channels.
                                     </p>
                                 </div>
                             </div>

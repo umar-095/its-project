@@ -13,6 +13,10 @@ const responseSchema = new mongoose.Schema({
         type: String,
         required: true
     },
+    options: {
+        type: [String],
+        default: [],
+    },
     correctAnswer: {
         type: String,
         required: true
@@ -70,6 +74,10 @@ const attemptSchema = new mongoose.Schema({
     completedAt: {
         type: Date,
         default: Date.now
+    },
+    timeTaken: {
+        type: Number,
+        default: 0,
     }
 });
 

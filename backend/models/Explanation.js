@@ -1,52 +1,87 @@
 const mongoose = require('mongoose');
 
 const explanationSchema = new mongoose.Schema({
-    attemptId: {
-        type: mongoose.Schema.Types.ObjectId,
-        ref: 'Attempt',
-        required: [true, 'Attempt ID is required']
-    },
     userId: {
         type: mongoose.Schema.Types.ObjectId,
         ref: 'User',
-        required: [true, 'User ID is required']
+        index: true,
+        default: null,
+    },
+    attemptId: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'Attempt',
+        index: true,
+        default: null,
     },
     questionId: {
-        type: mongoose.Schema.Types.ObjectId,
-        required: [true, 'Question ID is required']
+        type: String,
+        default: '',
+        index: true,
+    },
+    cacheKey: {
+        type: String,
+        required: true,
+        unique: true,
+        index: true,
     },
     questionText: {
         type: String,
-        required: true
+        default: '',
+    },
+    selectedOption: {
+        type: String,
+        default: '',
+    },
+    correctAnswer: {
+        type: String,
+        default: '',
+    },
+    isCorrect: {
+        type: Boolean,
+        default: false,
     },
     concept: {
         type: String,
-        required: true
+        default: 'General',
     },
-    studentBadge: {
+    difficulty: {
         type: String,
-        enum: ['Beginner', 'Intermediate', 'Advanced'],
-        required: true
+        default: 'Intermediate',
     },
-    generatedText: {
+    options: [{ type: String }],
+    reasoningChain: [{
+        step: Number,
+        content: String,
+    }],
+    relatedConcepts: [{
+        concept: String,
+        explanation: String,
+    }],
+    commonMistakes: [{ type: String }],
+    proTips: [{ type: String }],
+    relatedPractice: [{
+        question: String,
+        options: [String],
+        correctAnswer: String,
+        explanation: String,
+    }],
+    source: {
         type: String,
-        required: [true, 'Explanation text is required']
+        default: 'gemini',
     },
-    modelConfidence: {
-        type: Number,
-        min: 0,
-        max: 1,
-        default: null
-    },
-    isFallback: {
-        type: Boolean,
-        default: false
-    },
-    createdAt: {
+    model: { type: String },
+    generatedAt: {
         type: Date,
-        default: Date.now
-    }
+        default: Date.now,
+    },
+    hitCount: {
+        type: Number,
+        default: 0,
+    },
+    lastAccessedAt: { type: Date },
 });
+
+explanationSchema.index({ userId: 1, attemptId: 1, questionId: 1 }, { unique: true, sparse: true });
 
 const Explanation = mongoose.model('Explanation', explanationSchema);
 

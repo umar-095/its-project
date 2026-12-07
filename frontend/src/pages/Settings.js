@@ -21,10 +21,7 @@ const Settings = () => {
     const [updatingPassword, setUpdatingPassword] = useState(false);
     
     // User profile settings
-    const [profileSettings, setProfileSettings] = useState({
-        name: '',
-        email: '',
-    });
+    const [profileSettings, setProfileSettings] = useState({ name: '' });
     
     // Password change data
     const [passwordData, setPasswordData] = useState({
@@ -52,29 +49,22 @@ const Settings = () => {
         if (user) {
             setProfileSettings({
                 name: user.name || '',
-                email: user.email || '',
             });
         }
     }, [user]);
 
     // ============================================================
-    // UPDATE PROFILE (Name & Email)
+    // UPDATE PROFILE (Name)
     // ============================================================
     const handleUpdateProfile = async () => {
         if (!profileSettings.name.trim()) {
             toast.error('Name cannot be empty');
             return;
         }
-        if (!profileSettings.email.trim()) {
-            toast.error('Email cannot be empty');
-            return;
-        }
-
         setSaving(true);
         try {
             await updateProfile({
                 name: profileSettings.name.trim(),
-                email: profileSettings.email.trim(),
             });
             toast.success('Profile updated successfully! ✅');
         } catch (error) {
@@ -266,12 +256,13 @@ const Settings = () => {
                         }}>
                             <div>
                                 <p style={{ fontSize: '14px', fontWeight: 600, color: colors.text }}>Email Address</p>
-                                <p style={{ fontSize: '12px', color: colors.textMuted }}>Your login email</p>
+                                <p style={{ fontSize: '12px', color: colors.textMuted }}>Your login email · cannot be changed here</p>
                             </div>
                             <input
                                 type="email"
-                                value={profileSettings.email}
-                                onChange={(e) => setProfileSettings({ ...profileSettings, email: e.target.value })}
+                                value={user?.email || ''}
+                                readOnly
+                                aria-label="Login email address (read only)"
                                 style={{
                                     padding: '8px 14px',
                                     borderRadius: '10px',
@@ -282,10 +273,9 @@ const Settings = () => {
                                     fontFamily: "'Inter', sans-serif",
                                     minWidth: '250px',
                                     outline: 'none',
-                                    transition: 'border-color 0.3s ease',
+                                    cursor: 'not-allowed',
+                                    opacity: 0.75,
                                 }}
-                                onFocus={(e) => e.currentTarget.style.borderColor = colors.primary}
-                                onBlur={(e) => e.currentTarget.style.borderColor = colors.border}
                             />
                         </div>
 

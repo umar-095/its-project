@@ -1,25 +1,16 @@
 const express = require('express');
-const fs = require('fs');
-const path = require('path');
 const { authMiddleware, adminMiddleware } = require('../middleware/authMiddleware');
+const { readSettings, saveSettings } = require('../utils/settingsStore');
 
 const router = express.Router();
 
 // Public route - no auth needed to read
 router.get('/public', async (req, res) => {
     try {
-        const settingsPath = path.join(__dirname, '..', 'data', 'settings.json');
-        let settings = {
-            siteName: 'Intelligent Tutoring System',
-            maxQuestions: 30,
-            enableNotifications: true,
-            enableFeedback: true,
-        };
-        if (fs.existsSync(settingsPath)) {
-            settings = JSON.parse(fs.readFileSync(settingsPath, 'utf8'));
-        }
+        const settings = readSettings();
         res.status(200).json({ success: true, data: settings });
     } catch (error) {
+        console.error('Get public settings error:', error.message);
         res.status(500).json({ success: false, message: 'Server error' });
     }
 });
@@ -29,32 +20,23 @@ router.use(authMiddleware, adminMiddleware);
 
 router.get('/', async (req, res) => {
     try {
-        const settingsPath = path.join(__dirname, '..', 'data', 'settings.json');
-        let settings = {
-            siteName: 'Intelligent Tutoring System',
-            maxQuestions: 30,
-            enableNotifications: true,
-            enableFeedback: true,
-        };
-        if (fs.existsSync(settingsPath)) {
-            settings = JSON.parse(fs.readFileSync(settingsPath, 'utf8'));
-        }
+        const settings = readSettings();
         res.status(200).json({ success: true, data: settings });
     } catch (error) {
+        console.error('Get settings error:', error.message);
         res.status(500).json({ success: false, message: 'Server error' });
     }
 });
 
 router.put('/', async (req, res) => {
     try {
-        const settingsPath = path.join(__dirname, '..', 'data', 'settings.json');
-        const dir = path.dirname(settingsPath);
-        if (!fs.existsSync(dir)) {
-            fs.mkdirSync(dir, { recursive: true });
-        }
-        fs.writeFileSync(settingsPath, JSON.stringify(req.body, null, 2));
-        res.status(200).json({ success: true, message: 'Settings saved!' });
+        const settings = saveSettings(req.body);
+        res.status(200).json({ success: true, message: 'Settings saved!', data: settings });
     } catch (error) {
+        if (error instanceof TypeError) {
+            return res.status(400).json({ success: false, message: error.message });
+        }
+        console.error('Save settings error:', error.message);
         res.status(500).json({ success: false, message: 'Server error' });
     }
 });

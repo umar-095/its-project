@@ -1,10 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { FiLock, FiEye, FiEyeOff, FiArrowRight, FiUser, FiShield } from 'react-icons/fi';
 import { toast } from 'react-toastify';
 import { useAuth } from '../context/AuthContext';
-import { useTheme } from '../context/ThemeContext';
 import MainLogo from '../components/MainLogo';
 
 const Login = () => {
@@ -14,10 +13,12 @@ const Login = () => {
     const [loading, setLoading] = useState(false);
     const [errors, setErrors] = useState({});
     const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
-    const [activeRole, setActiveRole] = useState('student');
+    const [searchParams] = useSearchParams();
+    const [activeRole, setActiveRole] = useState(
+        searchParams.get('role') === 'admin' ? 'admin' : 'student'
+    );
 
     const { login } = useAuth();
-    const { theme } = useTheme();
     const navigate = useNavigate();
 
     useEffect(() => {
@@ -71,14 +72,6 @@ const Login = () => {
         } finally {
             setLoading(false);
         }
-    };
-
-    const colors = {
-        ice1: '#E0F2FE', ice2: '#BAE6FD', ice3: '#7DD3FC', ice4: '#38BDF8', ice5: '#0EA5E9', ice6: '#0284C7',
-        frost: 'rgba(255, 255, 255, 0.7)', frostBorder: 'rgba(255, 255, 255, 0.3)',
-        cardBg: 'rgba(255, 255, 255, 0.25)', cardBorder: 'rgba(255, 255, 255, 0.4)',
-        text: '#0F172A', textSecondary: '#334155',
-        inputBg: 'rgba(255, 255, 255, 0.5)', inputBorder: 'rgba(255, 255, 255, 0.6)',
     };
 
     return (
@@ -143,7 +136,7 @@ const Login = () => {
                         
                         {/* Forgot Password Link */}
                         <div style={{ textAlign: 'right', marginTop: '6px' }}>
-                            <Link to="/forgot-password" style={{ color: '#0EA5E9', fontSize: '12px', fontWeight: 500, textDecoration: 'none' }}>
+                            <Link to={`/forgot-password?role=${activeRole}`} style={{ color: '#0EA5E9', fontSize: '12px', fontWeight: 500, textDecoration: 'none' }}>
                                 Forgot password?
                             </Link>
                         </div>

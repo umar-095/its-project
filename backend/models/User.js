@@ -25,6 +25,14 @@ const userSchema = new mongoose.Schema({
         type: String,
         required: [true, 'Password hash is required']
     },
+    passwordResetTokenHash: {
+        type: String,
+        default: undefined,
+    },
+    passwordResetExpiresAt: {
+        type: Date,
+        default: undefined,
+    },
     role: {
         type: String,
         enum: ['student', 'admin'],

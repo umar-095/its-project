@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { FiMessageSquare, FiStar, FiUser, FiClock, FiTrash2 } from 'react-icons/fi';
+import { FiMessageSquare, FiStar, FiClock } from 'react-icons/fi';
 import { useTheme } from '../../context/ThemeContext';
 import AdminNavbar from '../../components/AdminNavbar';
 import { feedbackAPI } from '../../services/api';

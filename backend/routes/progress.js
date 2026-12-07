@@ -2,6 +2,9 @@ const express = require('express');
 const Attempt = require('../models/Attempt');
 const { authMiddleware } = require('../middleware/authMiddleware');
 const mongoose = require('mongoose');
+const User = require('../models/User');
+const { getGamificationStats } = require('../services/gamification');
+const { assignBadge, calculateRecentAverage } = require('../utils/difficultyEngine');
 
 const router = express.Router();
 
@@ -18,30 +21,20 @@ router.get('/', authMiddleware, async (req, res) => {
             .sort({ completedAt: -1 })
             .select('-responses'); // Exclude detailed responses for performance
 
-        if (attempts.length === 0) {
-            return res.status(200).json({
-                success: true,
-                message: 'No quiz attempts yet. Take your first quiz!',
-                data: {
-                    totalQuizzes: 0,
-                    averageScore: 0,
-                    currentBadge: req.user.badge || 'None',
-                    attempts: [],
-                    topicPerformance: []
-                }
-            });
-        }
-
         // Calculate overall stats
         const totalQuizzes = attempts.length;
         const totalScore = attempts.reduce((sum, a) => sum + a.score, 0);
-        const averageScore = Math.round(totalScore / totalQuizzes);
+        const averageScore = totalQuizzes ? Math.round(totalScore / totalQuizzes) : 0;
 
         // Get highest score
-        const highestScore = Math.max(...attempts.map(a => a.score));
-
-        // Get latest badge
-        const latestBadge = attempts[0].badgeEarned;
+        const highestScore = totalQuizzes ? Math.max(...attempts.map(a => a.score)) : 0;
+        const recentAttemptCount = Math.min(attempts.length, 5);
+        const recentAverageScore = calculateRecentAverage(attempts.map(attempt => attempt.score));
+        const currentBadge = recentAverageScore === null ? null : assignBadge(recentAverageScore);
+        await User.updateOne(
+            { _id: userId, badge: { $ne: currentBadge } },
+            { $set: { badge: currentBadge } }
+        );
 
         // Format attempts for display
         const formattedAttempts = attempts.map(a => ({
@@ -55,16 +48,21 @@ router.get('/', authMiddleware, async (req, res) => {
 
         // Calculate topic‑wise performance
         const topicPerformance = await calculateTopicPerformance(userId);
+        const gamification = getGamificationStats(attempts);
 
         res.status(200).json({
             success: true,
+            message: totalQuizzes === 0 ? 'No quiz attempts yet. Take your first quiz!' : undefined,
             data: {
                 totalQuizzes: totalQuizzes,
                 averageScore: averageScore,
                 highestScore: highestScore,
-                currentBadge: latestBadge,
+                currentBadge,
+                recentAverageScore,
+                recentAttemptCount,
                 attempts: formattedAttempts,
-                topicPerformance: topicPerformance
+                topicPerformance: topicPerformance,
+                ...gamification,
             }
         });
 
@@ -81,6 +79,37 @@ router.get('/', authMiddleware, async (req, res) => {
 // GET /api/progress/detail/:attemptId
 // Get detailed results for a specific attempt
 // ============================================
+router.get('/attempt/:attemptId', authMiddleware, async (req, res) => {
+    try {
+        const attempt = await Attempt.findById(req.params.attemptId);
+
+        if (!attempt) {
+            return res.status(404).json({
+                success: false,
+                message: 'Attempt not found'
+            });
+        }
+
+        if (attempt.userId.toString() !== req.user.userId.toString()) {
+            return res.status(403).json({
+                success: false,
+                message: 'Not authorized'
+            });
+        }
+
+        res.status(200).json({
+            success: true,
+            data: attempt.toObject()
+        });
+    } catch (error) {
+        console.error('Get attempt detail error:', error.message);
+        res.status(500).json({
+            success: false,
+            message: 'Server error while fetching attempt details'
+        });
+    }
+});
+
 router.get('/detail/:attemptId', authMiddleware, async (req, res) => {
     try {
         const attempt = await Attempt.findOne({
@@ -105,6 +134,7 @@ router.get('/detail/:attemptId', authMiddleware, async (req, res) => {
                 totalQuestions: attempt.totalQuestions,
                 completedAt: attempt.completedAt,
                 responses: attempt.responses.map(r => ({
+                    questionId: r.questionId,
                     questionText: r.questionText,
                     selectedOption: r.selectedOption,
                     correctAnswer: r.correctAnswer,

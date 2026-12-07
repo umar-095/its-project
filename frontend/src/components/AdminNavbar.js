@@ -3,8 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
     FiUsers, FiBarChart2, FiMessageSquare, FiFileText,
-    FiSettings, FiLogOut, FiUser, FiShield, FiHome,
-    FiActivity, FiTrendingUp, FiGrid, FiSun, FiMoon
+    FiLogOut, FiUser, FiShield, FiLock
 } from 'react-icons/fi';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
@@ -14,7 +13,7 @@ import { preloadRoute } from '../utils/routeLoaders';
 
 const AdminNavbar = () => {
     const { user, logout } = useAuth();
-    const { theme, toggleTheme } = useTheme();
+    const { theme } = useTheme();
     const navigate = useNavigate();
     const location = useLocation();
     const [profileOpen, setProfileOpen] = useState(false);
@@ -26,12 +25,16 @@ const AdminNavbar = () => {
         navigate('/login');
     };
 
+    const openProfileSection = (section) => {
+        navigate(`/admin/profile?section=${section}`);
+        setProfileOpen(false);
+    };
+
    const navLinks = [
         { name: 'Users', path: '/admin', icon: <FiUsers size={16} /> },
         { name: 'Reports', path: '/admin/reports', icon: <FiBarChart2 size={16} /> },
         { name: 'Feedback', path: '/admin/feedback', icon: <FiMessageSquare size={16} /> },
         { name: 'Audit Log', path: '/admin/audit', icon: <FiFileText size={16} /> },
-        { name: 'Settings', path: '/admin/settings', icon: <FiSettings size={16} /> },
     ];
 
 
@@ -97,23 +100,6 @@ const AdminNavbar = () => {
                 </div>
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0, marginLeft: '16px' }}>
-                    {/* Theme Toggle */}
-                    <motion.button
-                        onClick={toggleTheme}
-                        whileHover={{ scale: 1.1, rotate: 15 }}
-                        whileTap={{ scale: 0.9 }}
-                        style={{
-                            width: '38px', height: '38px', borderRadius: '10px',
-                            border: 'none', cursor: 'pointer',
-                            background: isDark ? '#1E293B' : '#334155',
-                            color: colors.textMuted,
-                            display: 'flex', alignItems: 'center', justifyContent: 'center',
-                        }}
-                        title={`Switch to ${isDark ? 'Light' : 'Dark'} mode`}
-                    >
-                        {isDark ? <FiSun size={16} /> : <FiMoon size={16} />}
-                    </motion.button>
-
                     {/* Profile */}
                     <div style={{ position: 'relative' }}>
                         <motion.button onClick={() => setProfileOpen(!profileOpen)} whileHover={{ scale: 1.05 }}
@@ -127,10 +113,19 @@ const AdminNavbar = () => {
                         <AnimatePresence>
                             {profileOpen && (
                                 <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.15 }}
-                                    style={{ position: 'absolute', right: 0, top: '100%', marginTop: '8px', background: isDark ? '#1E293B' : '#FFFFFF', borderRadius: '14px', padding: '6px', minWidth: '180px', boxShadow: isDark ? '0 20px 50px rgba(0,0,0,0.5)' : '0 20px 50px rgba(0,0,0,0.15)', border: `1px solid ${colors.border}`, zIndex: 100 }}>
-                                    <button onClick={() => { navigate('/dashboard'); setProfileOpen(false); }}
-                                        style={dropdownStyle(colors)}>
-                                        <FiUser size={14} /> Student View
+                                    style={{ position: 'absolute', right: 0, top: '100%', marginTop: '8px', background: isDark ? '#1E293B' : '#FFFFFF', borderRadius: '14px', padding: '6px', minWidth: '230px', boxShadow: isDark ? '0 20px 50px rgba(0,0,0,0.5)' : '0 20px 50px rgba(0,0,0,0.15)', border: `1px solid ${colors.border}`, zIndex: 100 }}>
+                                    <div style={{ padding: '10px 12px 12px', borderBottom: `1px solid ${colors.border}`, marginBottom: '4px' }}>
+                                        <p style={{ color: colors.text, fontSize: '13px', fontWeight: 700 }}>{user?.name || 'Administrator'}</p>
+                                        <p style={{ color: colors.textMuted, fontSize: '11px', marginTop: '3px' }}>{user?.email || 'Admin account'}</p>
+                                    </div>
+                                    <button onClick={() => openProfileSection('profile')} style={dropdownStyle(colors)}>
+                                        <FiUser size={14} /> Profile
+                                    </button>
+                                    <button onClick={() => openProfileSection('settings')} style={dropdownStyle(colors)}>
+                                        <FiShield size={14} /> Settings
+                                    </button>
+                                    <button onClick={() => openProfileSection('password')} style={dropdownStyle(colors)}>
+                                        <FiLock size={14} /> Change Password
                                     </button>
                                     <div style={{ height: '1px', background: colors.border, margin: '4px 0' }} />
                                     <button onClick={handleLogout} style={{ ...dropdownStyle(colors), color: '#EF4444' }}>

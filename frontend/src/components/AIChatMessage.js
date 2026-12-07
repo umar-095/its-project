@@ -104,7 +104,7 @@ const AIChatMessage = ({ message, onRegenerate, isLast }) => {
                         fontWeight: 600,
                         color: colors.text,
                     }}>
-                        {isUser ? 'You' : 'Synthesis Clone™'}
+                        {isUser ? 'You' : 'AI Tutor'}
                     </span>
                     <span style={{
                         fontSize: '11px',

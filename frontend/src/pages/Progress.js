@@ -1,12 +1,11 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
-    FiTarget, FiStar, FiAward, FiArrowRight, FiBarChart2,
+    FiTarget, FiStar, FiBarChart2,
     FiCalendar, FiTrendingUp, FiArrowLeft, FiActivity,
     FiChevronRight, FiClock, FiCheckCircle, FiXCircle,
-    FiZap, FiCpu, FiBookOpen, FiLayers, FiGlobe,
-    FiShield, FiHelpCircle, FiChevronDown
+    FiZap, FiHelpCircle, FiChevronDown
 } from 'react-icons/fi';
 import { useTheme } from '../context/ThemeContext';
 import Navbar from '../components/Navbar';
@@ -47,11 +46,22 @@ const Progress = () => {
         'Advanced': { bg: '#EFF6FF', color: '#2563EB', icon: '👑', gradient: 'linear-gradient(135deg, #2563EB, #1D4ED8)' },
     };
 
-    useEffect(() => {
-        fetchProgress();
+    const fetchLatestAttemptDetail = useCallback(async (attemptId) => {
+        setLoadingRecent(true);
+        try {
+            const response = await progressAPI.getAttemptDetail(attemptId);
+            console.log('📊 Latest Attempt Detail:', response.data);
+            if (response.data.success) {
+                setLatestAttemptDetail(response.data.data);
+            }
+        } catch (error) {
+            console.log('Error loading latest attempt detail:', error);
+        } finally {
+            setLoadingRecent(false);
+        }
     }, []);
 
-    const fetchProgress = async () => {
+    const fetchProgress = useCallback(async () => {
         setLoading(true);
         try {
             const response = await progressAPI.getProgress();
@@ -75,22 +85,11 @@ const Progress = () => {
         } finally {
             setLoading(false);
         }
-    };
+    }, [fetchLatestAttemptDetail]);
 
-    const fetchLatestAttemptDetail = async (attemptId) => {
-        setLoadingRecent(true);
-        try {
-            const response = await progressAPI.getAttemptDetail(attemptId);
-            console.log('📊 Latest Attempt Detail:', response.data);
-            if (response.data.success) {
-                setLatestAttemptDetail(response.data.data);
-            }
-        } catch (error) {
-            console.log('Error loading latest attempt detail:', error);
-        } finally {
-            setLoadingRecent(false);
-        }
-    };
+    useEffect(() => {
+        fetchProgress();
+    }, [fetchProgress]);
 
     const fetchAttemptDetail = async (attemptId) => {
         try {
@@ -206,8 +205,8 @@ const Progress = () => {
         );
     }
 
-    const currentBadge = stats?.currentBadge || 'Beginner';
-    const badge = badgeConfig[currentBadge] || badgeConfig['Beginner'];
+    const currentBadge = stats?.currentBadge || 'Not earned';
+    const badge = badgeConfig[currentBadge] || { bg: '#F1F5F9', color: '#64748B', icon: '🎓', gradient: 'linear-gradient(135deg, #64748B, #475569)' };
 
     return (
         <div style={{ minHeight: '100vh', background: colors.bg, transition: 'background 0.4s ease' }}>

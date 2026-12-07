@@ -263,7 +263,7 @@ const AIChatInput = ({ onSend, disabled, isStreaming }) => {
                 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                         <FiZap size={11} />
-                        Powered by Gemini • Synthesis Clone™
+                        Powered by Google Gemini · Recent topic results may inform replies. AI can err; don’t share sensitive data.
                     </div>
                     <div>
                         <kbd style={{

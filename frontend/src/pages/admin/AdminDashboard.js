@@ -3,14 +3,11 @@ import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
     FiUsers, FiActivity, FiMessageSquare, FiBarChart2,
-    FiTrendingUp, FiAward, FiTarget, FiClock, FiUserCheck,
-    FiAlertCircle, FiArrowRight, FiShield
+    FiArrowRight, FiShield
 } from 'react-icons/fi';
-import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import AdminNavbar from '../../components/AdminNavbar';
 import { adminAPI } from '../../services/api';
-import { toast } from 'react-toastify';
 
 const AdminDashboard = () => {
     const { theme } = useTheme();
@@ -33,13 +30,15 @@ const AdminDashboard = () => {
 
     const fetchStats = async () => {
         try {
-            const [usersRes, quizRes] = await Promise.all([
-                adminAPI.getUsers({ page: 1, limit: 1 }),
-                adminAPI.getReport({ reportType: 'quiz_stats' }),
-            ]);
+            const statsRes = await adminAPI.getDashboardStats();
+            const payload = statsRes.data?.data || {};
+
             setStats({
-                totalUsers: usersRes.data.data.pagination.totalUsers,
-                quizStats: quizRes.data.data.report,
+                totalUsers: payload.totalUsers || 0,
+                quizStats: payload.report || {
+                    totalAttempts: payload.totalAttempts || 0,
+                    averageScore: payload.averageScore || 0,
+                },
             });
         } catch (error) {
             console.log('Loading stats...');

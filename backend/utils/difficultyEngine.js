@@ -28,19 +28,25 @@ function adjustDifficulty(currentScore, questionsAnswered) {
 }
 
 /**
- * Assigns a proficiency badge based on final quiz score.
+ * Assigns a proficiency badge based on the recent quiz average.
  * 
- * @param {number} finalScore - Final score percentage (0-100)
+ * @param {number} averageScore - Average score percentage (0-100)
  * @returns {string} Badge level
  */
-function assignBadge(finalScore) {
-    if (finalScore >= 80) {
+function assignBadge(averageScore) {
+    if (averageScore >= 80) {
         return 'Advanced';
-    } else if (finalScore >= 50) {
+    } else if (averageScore >= 50) {
         return 'Intermediate';
     } else {
         return 'Beginner';
     }
+}
+
+function calculateRecentAverage(scores) {
+    const recentScores = scores.slice(0, 5).filter(score => Number.isFinite(score) && score >= 0 && score <= 100);
+    if (recentScores.length === 0) return null;
+    return Math.round(recentScores.reduce((total, score) => total + score, 0) / recentScores.length);
 }
 
 /**
@@ -73,6 +79,7 @@ function shouldLevelUp(currentBadge, newBadge) {
 module.exports = {
     adjustDifficulty,
     assignBadge,
+    calculateRecentAverage,
     getBadgeRank,
     shouldLevelUp
 };

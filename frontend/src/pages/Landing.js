@@ -2,10 +2,9 @@ import React, { useEffect, useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
-    FiZap, FiPlay, FiTrendingUp, FiAward, FiTarget,
-    FiBarChart2, FiBookOpen, FiCpu, FiStar, FiUsers,
-    FiCheckCircle, FiArrowRight, FiClock, FiCode,
-    FiMonitor, FiGlobe, FiShield, FiLayers, FiUser
+    FiZap, FiPlay, FiAward, FiTarget,
+    FiBarChart2, FiCpu,
+    FiArrowRight, FiCode, FiShield
 } from 'react-icons/fi';
 import { useTheme } from '../context/ThemeContext';
 import { preloadRoute } from '../utils/routeLoaders';
@@ -126,19 +125,19 @@ const Landing = () => {
     }, []);
 
     const features = [
-        { icon: <FiCpu size={24} />, title: 'AI Synthesis Clone™', desc: 'Personalized explanations in real-time', color: '#2563EB' },
-        { icon: <FiTarget size={24} />, title: 'Adaptive Learning', desc: 'Difficulty adjusts to your level', color: '#0D9488' },
+        { icon: <FiCpu size={24} />, title: 'Gemini AI Tutor', desc: 'C++ chat and on-demand quiz explanations', color: '#2563EB' },
+        { icon: <FiTarget size={24} />, title: 'Adaptive Learning', desc: 'Difficulty adjusts to your score during a quiz', color: '#0D9488' },
         { icon: <FiBarChart2 size={24} />, title: 'Smart Analytics', desc: 'Track your progress visually', color: '#7C3AED' },
-        { icon: <FiAward size={24} />, title: 'Gamification', desc: 'Earn XP, badges & achievements', color: '#D97706' },
+        { icon: <FiAward size={24} />, title: 'Achievements', desc: 'Unlock rewards as you complete quizzes', color: '#D97706' },
         { icon: <FiCode size={24} />, title: 'Code Practice', desc: 'Hands-on coding problems', color: '#EC4899' },
-        { icon: <FiShield size={24} />, title: 'Secure Learning', desc: 'Your data is always protected', color: '#059669' },
+        { icon: <FiShield size={24} />, title: 'Secure Learning', desc: 'Authenticated accounts for your learning progress', color: '#059669' },
     ];
 
     const roadmap = [
         { step: '01', title: 'Take Quiz', desc: 'Start with adaptive quiz', color: '#2563EB' },
-        { step: '02', title: 'Get Level', desc: 'Learn your skill level', color: '#0D9488' },
-        { step: '03', title: 'AI Explains', desc: 'Personalized guidance', color: '#7C3AED' },
-        { step: '04', title: 'Master & Earn', desc: 'Earn badges & XP', color: '#D97706' },
+        { step: '02', title: 'Get Feedback', desc: 'See your quiz results and skill badge', color: '#0D9488' },
+        { step: '03', title: 'Ask the AI Tutor', desc: 'Get an explanation using your answer and recent topic results', color: '#7C3AED' },
+        { step: '04', title: 'Master & Earn', desc: 'Unlock quiz achievements', color: '#D97706' },
     ];
 
     return (
@@ -333,8 +332,7 @@ const Landing = () => {
                             margin: '0 auto 30px',
                             lineHeight: 1.7,
                         }}>
-                            Adaptive quizzes, real‑time AI explanations, gamification, and analytics — 
-                            all in one intelligent learning ecosystem.
+                            Adaptive C++ quizzes, on-demand Gemini explanations, quiz-based achievements, and progress analytics.
                         </p>
 
                         {/* CTA Buttons */}

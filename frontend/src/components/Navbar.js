@@ -1,17 +1,18 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
     FiHome, FiZap, FiTrendingUp, FiBookOpen,
     FiBell, FiUser, FiLogOut, FiSettings, FiSun, FiMoon,
-    FiSearch, FiMessageSquare, FiCpu, FiMenu, FiX,
-    FiChevronDown, FiInfo
+    FiSearch, FiCpu, FiMenu, FiX,
+    FiInfo
 } from 'react-icons/fi';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { toast } from 'react-toastify';
 import MainLogo from './MainLogo';
 import { preloadRoute } from '../utils/routeLoaders';
+import { notificationAPI } from '../services/api';
 
 const Navbar = () => {
     const { user, logout } = useAuth();
@@ -24,6 +25,10 @@ const Navbar = () => {
     const [searchQuery, setSearchQuery] = useState('');
     const [sidebarOpen, setSidebarOpen] = useState(false);
     const [notifOpen, setNotifOpen] = useState(false);
+    const [notifications, setNotifications] = useState([]);
+    const [unreadCount, setUnreadCount] = useState(0);
+    const [notificationError, setNotificationError] = useState('');
+    const [notificationLoading, setNotificationLoading] = useState(true);
 
     const profileRef = useRef(null);
     const searchRef = useRef(null);
@@ -51,6 +56,26 @@ const Navbar = () => {
         toast.success('Logged out');
         navigate('/login');
     };
+
+    const fetchNotifications = useCallback(async () => {
+        setNotificationLoading(true);
+        try {
+            const response = await notificationAPI.getNotifications();
+            if (!response.data.success) throw new Error('Notifications request was unsuccessful');
+            setNotifications(response.data.data.notifications || []);
+            setUnreadCount(response.data.data.unreadCount || 0);
+            setNotificationError('');
+        } catch (error) {
+            console.error('Error loading notifications:', error);
+            setNotificationError('Unable to load notifications.');
+        } finally {
+            setNotificationLoading(false);
+        }
+    }, []);
+
+    useEffect(() => {
+        if (user) fetchNotifications();
+    }, [fetchNotifications, user]);
 
     const handleSearch = (e) => {
         e.preventDefault();
@@ -112,19 +137,18 @@ const Navbar = () => {
     const navLinks = [
         { name: 'Dashboard', path: '/dashboard', icon: <FiHome size={18} /> },
         { name: 'Quiz', path: '/quiz', icon: <FiZap size={18} /> },
-        { name: 'AI Tutor', path: '/aitutor', icon: <FiCpu size={18} /> },
         { name: 'Progress', path: '/progress', icon: <FiTrendingUp size={18} /> },
-        { name: 'Resources', path: '/recommendations', icon: <FiBookOpen size={18} /> },
+        { name: 'Learn & Practice', path: '/learn', icon: <FiBookOpen size={18} /> },
         { name: 'About', path: '/about', icon: <FiInfo size={18} /> },
     ];
 
-    const notifications = [
-        { id: 1, text: '🏆 Badge Unlocked: Advanced', time: '2 min ago', read: false },
-        { id: 2, text: '📊 Weekly report is ready', time: '1 hour ago', read: false },
-        { id: 3, text: '🎯 Quiz completed with 85%', time: '3 hours ago', read: true },
-    ];
-
-    const unreadCount = notifications.filter(n => !n.read).length;
+    const formatNotificationTime = (date) => {
+        const minutes = Math.max(0, Math.floor((Date.now() - new Date(date).getTime()) / 60000));
+        if (minutes < 1) return 'Just now';
+        if (minutes < 60) return `${minutes}m ago`;
+        if (minutes < 1440) return `${Math.floor(minutes / 60)}h ago`;
+        return new Date(date).toLocaleDateString();
+    };
 
     return (
         <>
@@ -156,9 +180,9 @@ const Navbar = () => {
                     alignItems: 'center',
                     height: '72px',
                     padding: '0 10px',
-                }}>
+                }} className="app-navbar-inner">
                     {/* Left: Logo + Mobile Menu */}
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }} className="app-navbar-brand">
                         <button
                             ref={sidebarButtonRef}
                             onClick={() => setSidebarOpen(!sidebarOpen)}
@@ -178,6 +202,7 @@ const Navbar = () => {
                         <motion.div
                             whileHover={{ scale: 1.02 }}
                             onClick={() => navigate('/dashboard')}
+                            className="app-navbar-logo"
                             style={{
                                 cursor: 'pointer',
                                 flexShrink: 0,
@@ -238,21 +263,7 @@ const Navbar = () => {
                     </div>
 
                     {/* Right: Actions */}
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
-
-                        <motion.button
-                            ref={searchButtonRef}
-                            onClick={() => setSearchOpen(!searchOpen)}
-                            whileHover={{ scale: 1.05 }}
-                            style={{
-                                width: '38px', height: '38px', borderRadius: '10px',
-                                border: 'none', cursor: 'pointer',
-                                background: 'transparent', color: colors.textMuted,
-                                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                            }}
-                        >
-                            <FiSearch size={18} />
-                        </motion.button>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }} className="app-navbar-actions">
 
                         <motion.button
                             onClick={() => navigate('/aitutor')}
@@ -264,6 +275,8 @@ const Navbar = () => {
                                 boxShadow: '0 8px 25px rgba(124,58,237,0.35)' 
                             }}
                             whileTap={{ scale: 0.95 }}
+                            aria-label="Open AI Tutor"
+                            className="app-navbar-ai-button"
                             style={{
                                 display: 'flex', 
                                 alignItems: 'center', 
@@ -281,20 +294,17 @@ const Navbar = () => {
                                 transition: 'all 0.2s ease',
                             }}
                         >
-                            <FiCpu size={16} /> AI Tutor
-                            <span style={{
-                                padding: '2px 6px',
-                                borderRadius: '6px',
-                                background: 'rgba(255,255,255,0.2)',
-                                fontSize: '9px',
-                                fontWeight: 700,
-                                letterSpacing: '0.5px',
-                            }}>NEW</span>
+                            <FiCpu size={16} />
+                            <span className="app-navbar-ai-label">AI Tutor</span>
                         </motion.button>
 
                         <motion.button
                             ref={notifButtonRef}
-                            onClick={() => setNotifOpen(!notifOpen)}
+                            onClick={() => {
+                                const isOpening = !notifOpen;
+                                setNotifOpen(isOpening);
+                                if (isOpening && user) fetchNotifications();
+                            }}
                             whileHover={{ scale: 1.05 }}
                             style={{
                                 width: '38px', height: '38px', borderRadius: '10px',
@@ -347,27 +357,37 @@ const Navbar = () => {
                             <motion.button
                                 ref={profileButtonRef}
                                 onClick={() => setProfileOpen(!profileOpen)}
-                                whileHover={{ scale: 1.05 }}
+                                whileHover={{ scale: 1.01 }}
+                                aria-label={`Account menu for ${user?.name || 'User'}`}
+                                aria-expanded={profileOpen}
+                                className="app-navbar-profile-button"
                                 style={{
-                                    display: 'flex', alignItems: 'center', gap: '8px',
-                                    padding: '4px 8px 4px 4px', borderRadius: '10px',
-                                    border: 'none', cursor: 'pointer',
-                                    background: 'transparent',
+                                    display: 'flex', alignItems: 'center', gap: '10px',
+                                    padding: '6px 12px 6px 8px', borderRadius: '14px',
+                                    border: `1px solid ${colors.border}`,
+                                    cursor: 'pointer',
+                                    background: isDark ? 'rgba(15, 23, 42, 0.78)' : 'rgba(255,255,255,0.94)',
+                                    boxShadow: isDark ? '0 8px 22px rgba(15, 23, 42, 0.24)' : '0 8px 22px rgba(148, 163, 184, 0.2)',
                                     fontFamily: "'Inter', sans-serif",
                                 }}
                             >
                                 <div style={{
-                                    width: '34px', height: '34px', borderRadius: '50%',
+                                    width: '36px', height: '36px', borderRadius: '11px',
                                     background: 'linear-gradient(135deg, #2563EB, #0D9488)',
                                     display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                    boxShadow: '0 4px 12px rgba(37,99,235,0.3)',
+                                    boxShadow: '0 6px 16px rgba(37,99,235,0.3)',
+                                    flexShrink: 0,
                                 }}>
                                     <FiUser size={16} color="#fff" />
                                 </div>
-                                <span style={{ fontSize: '13px', fontWeight: 600, color: colors.text }}>
-                                    {user?.name?.split(' ')[0] || 'User'}
-                                </span>
-                                <FiChevronDown size={14} color={colors.textMuted} />
+                                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', minWidth: 0 }}>
+                                    <span style={{
+                                        fontSize: '13px', fontWeight: 700, color: colors.text,
+                                        lineHeight: 1.2, whiteSpace: 'nowrap', maxWidth: '140px', overflow: 'hidden', textOverflow: 'ellipsis',
+                                    }} className="app-navbar-profile-name">
+                                        {user?.name || 'User'}
+                                    </span>
+                                </div>
                             </motion.button>
 
                             <AnimatePresence>
@@ -530,9 +550,15 @@ const Navbar = () => {
                                 <FiX />
                             </button>
                         </div>
-                        {notifications.map((n) => (
+                        {notificationLoading ? (
+                            <p style={{ padding: '12px', color: colors.textMuted, fontSize: '13px' }}>Loading notifications...</p>
+                        ) : notificationError ? (
+                            <p style={{ padding: '12px', color: colors.textMuted, fontSize: '13px' }}>{notificationError}</p>
+                        ) : notifications.length === 0 ? (
+                            <p style={{ padding: '12px', color: colors.textMuted, fontSize: '13px' }}>No notifications yet.</p>
+                        ) : notifications.map((n) => (
                             <div
-                                key={n.id}
+                                key={n._id}
                                 style={{
                                     padding: '10px 12px',
                                     borderRadius: '10px',
@@ -541,8 +567,8 @@ const Navbar = () => {
                                     borderLeft: !n.read ? `3px solid #2563EB` : 'none',
                                 }}
                             >
-                                <p style={{ fontSize: '13px', color: colors.text }}>{n.text}</p>
-                                <p style={{ fontSize: '11px', color: colors.textMuted }}>{n.time}</p>
+                                <p style={{ fontSize: '13px', color: colors.text }}>{n.message}</p>
+                                <p style={{ fontSize: '11px', color: colors.textMuted }}>{formatNotificationTime(n.createdAt)}</p>
                             </div>
                         ))}
                         <button

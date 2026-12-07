@@ -2,12 +2,12 @@ import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
-    FiPlay, FiTrendingUp, FiAward, FiTarget,
-    FiStar, FiZap, FiCpu, FiArrowRight, FiBarChart2,
-    FiActivity, FiHexagon, FiCalendar, FiBookOpen,
-    FiShield, FiLayers, FiMonitor, FiGlobe,
+    FiPlay, FiTrendingUp, FiAward,
+    FiZap, FiCpu, FiArrowRight, FiBarChart2,
+    FiActivity, FiHexagon, FiBookOpen,
+    FiShield, FiLayers,
     FiCheckCircle, FiClock, FiUser, FiRefreshCw,
-    FiHelpCircle, FiChevronDown, FiMail, FiPhone,
+    FiChevronDown,
     FiArrowLeft
 } from 'react-icons/fi';
 import { useTheme } from '../context/ThemeContext';
@@ -36,11 +36,11 @@ const About = () => {
             step: '01',
             icon: <FiPlay size={28} />,
             title: 'Take Adaptive Quiz',
-            desc: 'Start with a personalized quiz that adapts to your current skill level. Answer C++ questions that challenge you just right.',
+            desc: 'Answer questions from the C++ quiz bank. After the first three questions, difficulty can shift according to your score in that quiz.',
             details: [
-                '30 adaptive questions per quiz',
-                'Questions adjust difficulty in real-time',
-                'Coverage of multiple C++ concepts'
+                'Starts with intermediate questions',
+                'Difficulty adjusts after three answers',
+                'Generated topic quizzes are also available from the AI Tutor'
             ],
             color: '#2563EB',
             gradient: 'linear-gradient(135deg, #2563EB20, #2563EB05)'
@@ -48,12 +48,12 @@ const About = () => {
         {
             step: '02',
             icon: <FiCpu size={28} />,
-            title: 'AI Explains Everything',
-            desc: 'Our AI Synthesis Clone™ provides instant, personalized explanations for every question - right when you need them.',
+            title: 'Ask the AI Tutor',
+            desc: 'Request a Gemini-generated explanation for a question from your latest quiz, or ask the tutor about C++ in chat.',
             details: [
-                'Real-time explanation generation',
-                'Personalized to your learning style',
-                'Concept-based breakdowns'
+                'Explanations are generated on demand',
+                'Uses your selected answer and saved quiz topic results',
+                'Chat answers use recent quiz-topic context when available'
             ],
             color: '#0D9488',
             gradient: 'linear-gradient(135deg, #0D948820, #0D948805)'
@@ -62,11 +62,11 @@ const About = () => {
             step: '03',
             icon: <FiBookOpen size={28} />,
             title: 'Get Curated Resources',
-            desc: 'Based on your performance, ITS recommends the best resources to strengthen your weak areas.',
+            desc: 'The app finds lower-scoring topics in your latest quiz and provides relevant search links and sandbox practice.',
             details: [
-                'AI-powered recommendations',
-                'Video tutorials and articles',
-                'Practice problems curated for you'
+                'Topics are selected from quiz accuracy',
+                'LearnCpp and YouTube search links',
+                'Practice in the in-app C++ sandbox'
             ],
             color: '#D97706',
             gradient: 'linear-gradient(135deg, #D9770620, #D9770605)'
@@ -89,27 +89,27 @@ const About = () => {
     const learningBenefits = [
         { icon: <FiCheckCircle size={18} />, text: 'Learn at your own pace', color: '#2563EB' },
         { icon: <FiClock size={18} />, text: 'Flexible learning schedule', color: '#0D9488' },
-        { icon: <FiUser size={18} />, text: 'Personalized learning experience', color: '#7C3AED' },
+        { icon: <FiUser size={18} />, text: 'Practice guidance based on quiz results', color: '#7C3AED' },
         { icon: <FiActivity size={18} />, text: 'Accelerated skill development', color: '#D97706' },
         { icon: <FiRefreshCw size={18} />, text: 'Continuous progress tracking', color: '#059669' },
-        { icon: <FiAward size={18} />, text: 'Earn badges and certifications', color: '#EC4899' },
+        { icon: <FiAward size={18} />, text: 'Earn quiz badges', color: '#EC4899' },
     ];
 
     const features = [
-        { icon: <FiCpu size={24} />, title: 'AI Synthesis Clone™', desc: 'Real-time personalized explanations that adapt to your learning style', color: '#2563EB' },
-        { icon: <FiActivity size={24} />, title: 'Adaptive Quizzes', desc: 'Dynamic difficulty that grows with your skill level', color: '#0D9488' },
-        { icon: <FiHexagon size={24} />, title: 'Smart Recommendations', desc: 'AI-curated resources tailored to your learning needs', color: '#D97706' },
+        { icon: <FiCpu size={24} />, title: 'Gemini AI Tutor', desc: 'C++ chat and on-demand quiz explanations informed by recent topic results', color: '#2563EB' },
+        { icon: <FiActivity size={24} />, title: 'Adaptive Quizzes', desc: 'Question difficulty adjusts to your score during a quiz', color: '#0D9488' },
+        { icon: <FiHexagon size={24} />, title: 'Smart Recommendations', desc: 'Articles, videos, and exercises matched to weak topics from recent quizzes', color: '#D97706' },
         { icon: <FiBarChart2 size={24} />, title: 'Progress Analytics', desc: 'Visual insights to track your growth and mastery', color: '#7C3AED' },
-        { icon: <FiLayers size={24} />, title: 'Learning Paths', desc: 'Structured C++ curriculum from fundamentals to advanced', color: '#EC4899' },
-        { icon: <FiShield size={24} />, title: 'Secure & Private', desc: 'Your data is encrypted and never shared with third parties', color: '#059669' },
+        { icon: <FiLayers size={24} />, title: 'Learn & Practice', desc: 'Review recent quiz explanations, explore weak topics, and practice in the C++ sandbox', color: '#EC4899' },
+        { icon: <FiShield size={24} />, title: 'Account-Scoped Data', desc: 'Quiz history and AI chat records are associated with your account; AI prompts are processed by Google Gemini', color: '#059669' },
     ];
 
     const faqs = [
-        { q: 'What is ITS?', a: 'ITS is an AI‑powered adaptive learning platform for C++ programming. It personalizes your education through intelligent quizzes, real‑time Synthesis Clone™ explanations, and smart recommendations tailored to your knowledge level.' },
-        { q: 'How does Synthesis Clone work?', a: 'Synthesis Clone™ uses machine learning to generate explanations based on your badge level, past mistakes, and learning style. It creates personalized definitions, worked examples, and problem‑solving strategies.' },
-        { q: 'Is my data secure?', a: 'Absolutely. All data is AES‑256 encrypted via HTTPS/TLS 1.3. Passwords are bcrypt‑hashed. We implement role‑based access control and never share your personal information with third parties.' },
-        { q: 'What C++ topics are covered?', a: 'ITS covers C++ fundamentals, OOP, data structures, and advanced concepts like pointers and memory management. The quiz bank has 750+ adaptive questions across Beginner, Intermediate, and Advanced levels.' },
-        { q: 'How does adaptive difficulty work?', a: 'Our engine analyzes your cumulative score in real‑time. Above 80% moves you to Advanced questions, 50‑79% keeps Intermediate, and below 50% shifts to Beginner. Your final score determines your proficiency badge.' },
+        { q: 'What is ITS?', a: 'ITS is a C++ learning app with a Gemini-backed AI Tutor, an adaptive quiz bank, progress tracking, and topic resources selected from recent quiz results.' },
+        { q: 'How is AI personalization determined?', a: 'The Tutor can use aggregate topic accuracy from up to five recent saved quiz attempts. It does not infer a learning style or use a profile level. Without quiz history, it answers without performance-based personalization.' },
+        { q: 'Where are AI requests processed?', a: 'AI chat and explanation requests are sent by the backend to Google Gemini. Do not include passwords, private information, or other sensitive data in prompts.' },
+        { q: 'What C++ topics are covered?', a: 'Available topics depend on the questions in the configured quiz bank. The AI Tutor can also generate a topic quiz when Gemini is configured.' },
+        { q: 'How does adaptive difficulty work?', a: 'A regular quiz starts with intermediate questions. After three answers, the next-question difficulty uses the current quiz score: 80% or higher selects Advanced, 50–79% Intermediate, and below 50% Beginner when questions of that difficulty remain. The quiz falls back to another available difficulty if needed.' },
         { q: 'Can I track my progress?', a: 'Yes! The Progress page provides detailed analytics including topic-wise performance, quiz history, recent vs overall performance, and visual charts to track your growth over time.' },
     ];
 
@@ -692,7 +692,7 @@ const About = () => {
                                 <MainLogo width={220} height={45} />
                                 <p style={{ fontSize: '13px', color: '#94A3B8', marginTop: '14px', lineHeight: 1.7 }}>
                                     AI‑powered adaptive learning for C++ programming with intelligent quizzes,
-                                    real‑time explanations, and personalized recommendations.
+                                    on-demand explanations and recommendations based on recent quiz results.
                                 </p>
                             </div>
                             <div>
@@ -740,13 +740,7 @@ const About = () => {
                                 </h4>
                                 <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                                     <p style={{ fontSize: '13px', color: '#94A3B8', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                        <FiMail size={14} /> its.support@example.com
-                                    </p>
-                                    <p style={{ fontSize: '13px', color: '#94A3B8', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                        <FiPhone size={14} /> 03296824960
-                                    </p>
-                                    <p style={{ fontSize: '13px', color: '#94A3B8', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                        <FiGlobe size={14} /> Pakistan
+                                        For support, contact your course administrator through your institution's official channels.
                                     </p>
                                 </div>
                             </div>

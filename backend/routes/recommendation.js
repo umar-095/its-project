@@ -2,7 +2,7 @@ const express = require('express');
 const Recommendation = require('../models/Recommendation');
 const Attempt = require('../models/Attempt');
 const { authMiddleware } = require('../middleware/authMiddleware');
-const mongoose = require('mongoose');
+const { createTopicResources } = require('../services/resourceCurator');
 
 const router = express.Router();
 
@@ -13,8 +13,6 @@ const router = express.Router();
 router.post('/generate', authMiddleware, async (req, res) => {
     try {
         const userId = req.user.userId;
-        const { latestTopics, weakTopics, strongTopics, lastQuizScore } = req.body;
-
         // Get user's latest attempt from DB (source of truth)
         const attempts = await Attempt.find({ userId })
             .sort({ completedAt: -1 })
@@ -53,41 +51,16 @@ router.post('/generate', authMiddleware, async (req, res) => {
         const generated = topicPerformance
             .filter(t => t.accuracy < 60)
             .sort((a, b) => a.accuracy - b.accuracy)
-            .map(topic => {
-                let priority = 'low';
-                let resources = [];
-
-                if (topic.accuracy < 30) {
-                    priority = 'high';
-                    resources = [
-                        { title: `${topic.concept} - Complete Guide`, type: 'Article' },
-                        { title: `${topic.concept} Video Tutorial`, type: 'Video' },
-                        { title: `${topic.concept} Practice Problems`, type: 'Practice' },
-                    ];
-                } else if (topic.accuracy < 50) {
-                    priority = 'medium';
-                    resources = [
-                        { title: `${topic.concept} - Deep Dive`, type: 'Article' },
-                        { title: `${topic.concept} Examples`, type: 'Video' },
-                    ];
-                } else {
-                    priority = 'low';
-                    resources = [
-                        { title: `Advanced ${topic.concept}`, type: 'Article' },
-                    ];
-                }
-
-                return {
-                    concept: topic.concept,
-                    accuracy: topic.accuracy,
-                    priority,
-                    title: `Improve your ${topic.concept} skills`,
-                    description: `Your accuracy in ${topic.concept} is ${topic.accuracy}% (${topic.correct}/${topic.total} correct). Focus on these curated resources to strengthen this topic.`,
-                    resources,
-                    generatedAt: new Date(),
-                    basedOnAttempt: latestAttempt._id,
-                };
-            });
+            .map(topic => ({
+                concept: topic.concept,
+                accuracy: topic.accuracy,
+                priority: topic.accuracy < 30 ? 'high' : 'medium',
+                title: `Improve your ${topic.concept} skills`,
+                description: `Your accuracy in ${topic.concept} is ${topic.accuracy}% (${topic.correct}/${topic.total} correct). Use these resources to strengthen this topic.`,
+                resources: createTopicResources(topic.concept),
+                generatedAt: new Date(),
+                basedOnAttempt: latestAttempt._id,
+            }));
 
         // Save recommendations to database (replace old ones)
         await Recommendation.deleteMany({ userId });

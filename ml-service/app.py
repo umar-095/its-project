@@ -6,14 +6,16 @@ CORS(app)
 
 @app.route('/')
 def home():
-    return jsonify({'message': 'ITS ML Service is running!'})
+    return jsonify({
+        'message': 'Placeholder service only. AI generation is provided by the Node.js Gemini integration.',
+        'generationImplemented': False,
+    })
 
 @app.route('/generate', methods=['POST'])
 def generate():
     return jsonify({
-        'explanation': 'This is where AI explanations will be generated.',
-        'status': 'ML Service is ready!'
-    })
+        'error': 'Generation is not implemented in this placeholder service. Use the Gemini-backed Node.js API.',
+    }), 501
 
 if __name__ == '__main__':
-    app.run(port=5001, debug=True)
+    app.run(port=5001, debug=False)

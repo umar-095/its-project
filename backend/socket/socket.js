@@ -10,7 +10,7 @@ let io = null;
 function initSocket(server) {
     io = new Server(server, {
         cors: {
-            origin: 'http://localhost:3000', // React frontend URL
+            origin: process.env.FRONTEND_URL || 'http://localhost:3000', // React frontend URL
             methods: ['GET', 'POST']
         }
     });

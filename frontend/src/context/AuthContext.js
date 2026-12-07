@@ -71,7 +71,7 @@ export const AuthProvider = ({ children }) => {
     };
 
     // ============================================
-    // NEW: Update user profile (name, email)
+    // Update user profile name
     // ============================================
     const updateProfile = async (data) => {
         try {

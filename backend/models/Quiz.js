@@ -22,7 +22,7 @@ const questionSchema = new mongoose.Schema({
     concept: {
         type: String,
         required: [true, 'Concept tag is required'],
-        enum: ['variables', 'loops', 'arrays', 'pointers', 'functions', 'oop', 'recursion', 'strings', 'conditions', 'memory']
+        enum: ['variables', 'loops', 'arrays', 'pointers', 'functions', 'oop', 'recursion', 'strings', 'conditions', 'memory', 'general']
     },
     difficulty: {
         type: String,
@@ -48,6 +48,15 @@ const quizSchema = new mongoose.Schema({
     totalQuestions: {
         type: Number,
         default: 0
+    },
+    isAIGenerated: {
+        type: Boolean,
+        default: false,
+    },
+    createdBy: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'User',
+        default: null,
     },
     createdAt: {
         type: Date,

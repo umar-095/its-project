@@ -2,10 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
-    FiAward, FiArrowLeft,
-    FiCheckCircle, FiXCircle, FiClock, FiTarget,
-    FiBarChart2, FiBookOpen, FiUsers, FiCpu,
-    FiCalendar, FiStar, FiZap, FiTrendingUp
+    FiAward, FiArrowLeft, FiClock
 } from 'react-icons/fi';
 import { useTheme } from '../context/ThemeContext';
 import Navbar from '../components/Navbar';
@@ -18,6 +15,7 @@ const Achievements = () => {
     const [achievements, setAchievements] = useState([]);
     const [stats, setStats] = useState(null);
     const [loading, setLoading] = useState(true);
+    const [loadError, setLoadError] = useState('');
 
     const colors = {
         bg: isDark ? '#0F172A' : '#F8FAFC',
@@ -41,29 +39,17 @@ const Achievements = () => {
 
     const fetchData = async () => {
         setLoading(true);
+        setLoadError('');
         try {
             const response = await progressAPI.getProgress();
-            if (response.data.success) {
-                setStats(response.data.data);
-            }
+            if (!response.data.success) throw new Error('Progress request was unsuccessful');
+            setStats(response.data.data);
+            setAchievements(response.data.data.achievements || []);
             
-            // Sample achievements (in real app, these come from backend)
-            setAchievements([
-                { id: 1, title: 'First Steps', desc: 'Complete your first quiz', icon: '🌱', unlocked: true, date: 'Aug 16, 2026', xp: 50 },
-                { id: 2, title: 'Knowledge Seeker', desc: 'Complete 5 quizzes', icon: '📚', unlocked: true, date: 'Aug 18, 2026', xp: 100 },
-                { id: 3, title: 'C++ Novice', desc: 'Earn Beginner badge', icon: '⭐', unlocked: true, date: 'Aug 16, 2026', xp: 75 },
-                { id: 4, title: 'Intermediate Coder', desc: 'Earn Intermediate badge', icon: '🌟', unlocked: false, xp: 150 },
-                { id: 5, title: 'Advanced Master', desc: 'Earn Advanced badge', icon: '👑', unlocked: false, xp: 250 },
-                { id: 6, title: 'Quiz Champion', desc: 'Score 100% on a quiz', icon: '🏆', unlocked: true, date: 'Aug 18, 2026', xp: 200 },
-                { id: 7, title: 'Streak Starter', desc: '3-day learning streak', icon: '🔥', unlocked: true, date: 'Aug 18, 2026', xp: 100 },
-                { id: 8, title: 'Dedicated Learner', desc: '7-day learning streak', icon: '💪', unlocked: false, xp: 200 },
-                { id: 9, title: 'Perfect Score', desc: 'Answer 10 questions correctly in a row', icon: '🎯', unlocked: false, xp: 150 },
-                { id: 10, title: 'AI Explorer', desc: 'Have 5 conversations with AI Tutor', icon: '🤖', unlocked: false, xp: 100 },
-                { id: 11, title: 'Topic Master', desc: 'Master 5 different topics', icon: '🧠', unlocked: false, xp: 200 },
-                { id: 12, title: 'Community Leader', desc: 'Reach level 20', icon: '👑', unlocked: false, xp: 300 },
-            ]);
+
         } catch (error) {
-            console.log('Loading data...');
+            console.error('Error loading achievements:', error);
+            setLoadError('Unable to load your achievements. Please try again.');
         } finally {
             setLoading(false);
         }
@@ -71,7 +57,7 @@ const Achievements = () => {
 
     const unlockedCount = achievements.filter(a => a.unlocked).length;
     const totalCount = achievements.length;
-    const progress = Math.round((unlockedCount / totalCount) * 100);
+    const progress = totalCount ? Math.round((unlockedCount / totalCount) * 100) : 0;
 
     const badgeConfig = {
         'Beginner': { bg: '#ECFDF5', color: '#059669', icon: '🌱' },
@@ -79,8 +65,8 @@ const Achievements = () => {
         'Advanced': { bg: '#EFF6FF', color: '#2563EB', icon: '👑' },
     };
 
-    const currentBadge = stats?.currentBadge || 'Beginner';
-    const badge = badgeConfig[currentBadge] || badgeConfig['Beginner'];
+    const currentBadge = stats?.currentBadge || 'Not earned';
+    const badge = badgeConfig[currentBadge] || { bg: '#F1F5F9', color: '#64748B', icon: '🎓' };
 
     if (loading) {
         return (
@@ -94,6 +80,18 @@ const Achievements = () => {
                         borderRadius: '50%',
                         animation: 'spin 0.8s linear infinite',
                     }} />
+                </div>
+            </div>
+        );
+    }
+
+    if (loadError) {
+        return (
+            <div style={{ minHeight: '100vh', background: colors.bg }}>
+                <Navbar />
+                <div style={{ maxWidth: '600px', margin: '80px auto', padding: '24px', textAlign: 'center', color: colors.text }}>
+                    <p>{loadError}</p>
+                    <button onClick={fetchData} style={{ marginTop: '16px', padding: '10px 18px', cursor: 'pointer' }}>Retry</button>
                 </div>
             </div>
         );
@@ -301,21 +299,11 @@ const Achievements = () => {
                                 {ach.unlocked ? (
                                     <span style={{ fontSize: '12px', color: colors.textMuted }}>
                                         <FiClock size={12} style={{ display: 'inline', marginRight: '4px' }} />
-                                        {ach.date}
+                                        {new Date(ach.unlockedAt).toLocaleDateString()}
                                     </span>
                                 ) : (
                                     <span style={{ fontSize: '12px', color: colors.textMuted }}>Not yet unlocked</span>
                                 )}
-                                <span style={{
-                                    fontSize: '12px',
-                                    fontWeight: 600,
-                                    color: ach.unlocked ? colors.emerald : colors.textMuted,
-                                    background: ach.unlocked ? `${colors.emerald}12` : 'transparent',
-                                    padding: '2px 10px',
-                                    borderRadius: '8px',
-                                }}>
-                                    +{ach.xp} XP
-                                </span>
                             </div>
                         </motion.div>
                     ))}

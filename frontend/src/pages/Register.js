@@ -4,7 +4,6 @@ import { motion } from 'framer-motion';
 import { FiUser, FiMail, FiLock, FiEye, FiEyeOff, FiArrowRight, FiCheck, FiArrowLeft, FiShield } from 'react-icons/fi';
 import { toast } from 'react-toastify';
 import { useAuth } from '../context/AuthContext';
-import { useTheme } from '../context/ThemeContext';
 import MainLogo from '../components/MainLogo';
 import { authAPI } from '../services/api';
 
@@ -23,11 +22,8 @@ const Register = () => {
 
     // Step 2: OTP
     const [otp, setOtp] = useState('');
-    const [otpSent, setOtpSent] = useState(false);
-    const [otpVerified, setOtpVerified] = useState(false);
 
     const { register } = useAuth();
-    const { theme } = useTheme();
     const navigate = useNavigate();
 
     useEffect(() => {
@@ -70,7 +66,6 @@ const Register = () => {
         setLoading(true);
         try {
             await authAPI.sendOTP(email);
-            setOtpSent(true);
             setStep(2);
             toast.success('Verification code sent to your email!');
         } catch (error) {
@@ -90,7 +85,6 @@ const Register = () => {
         try {
             // Verify OTP
             await authAPI.verifyOTP(email, otp);
-            setOtpVerified(true);
             
             // Create account
             await register(username, name, email, password);

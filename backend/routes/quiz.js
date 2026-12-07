@@ -1,8 +1,10 @@
 const express = require('express');
+const mongoose = require('mongoose');
 const Quiz = require('../models/Quiz');
 const Attempt = require('../models/Attempt');
 const { authMiddleware } = require('../middleware/authMiddleware');
-const { adjustDifficulty, assignBadge } = require('../utils/difficultyEngine');
+const { adjustDifficulty, assignBadge, calculateRecentAverage, getBadgeRank } = require('../utils/difficultyEngine');
+const { readSettings } = require('../utils/settingsStore');
 
 const router = express.Router();
 
@@ -12,32 +14,50 @@ const router = express.Router();
 // ============================================
 router.get('/start', authMiddleware, async (req, res) => {
     try {
-        const topicQuery = req.query.topic || 'C++';
-
-        // Flexible search: find quiz that contains the topic keyword
-        const quiz = await Quiz.findOne({
-            topic: { $regex: topicQuery, $options: 'i' }
-        });
+        const requestedQuizId = req.query.quizId;
+        let quiz;
+        if (requestedQuizId) {
+            if (!mongoose.Types.ObjectId.isValid(String(requestedQuizId))) {
+                return res.status(400).json({ success: false, message: 'Invalid quiz ID' });
+            }
+            quiz = await Quiz.findOne({
+                _id: requestedQuizId,
+                isAIGenerated: true,
+                createdBy: req.user.userId,
+            });
+        } else {
+            const topicQuery = req.query.topic || 'C++';
+            quiz = await Quiz.findOne({
+                isAIGenerated: { $ne: true },
+                topic: { $regex: topicQuery, $options: 'i' }
+            });
+        }
 
         if (!quiz) {
             return res.status(404).json({
                 success: false,
-                message: `No quiz found for topic: ${topicQuery}`
+                message: requestedQuizId
+                    ? 'Generated quiz not found'
+                    : `No quiz found for topic: ${req.query.topic || 'C++'}`
             });
         }
 
-        // Get first 3 medium-difficulty questions - RANDOM selection
-        const mediumQuestions = quiz.questions.filter(q => q.difficulty === 'Intermediate');
+        // Generated quizzes use their own difficulty; seeded quizzes start at Intermediate.
+        const startingQuestions = quiz.isAIGenerated
+            ? quiz.questions
+            : quiz.questions.filter(q => q.difficulty === 'Intermediate');
         
-        if (mediumQuestions.length < 3) {
+        if (startingQuestions.length < 3) {
             return res.status(400).json({
                 success: false,
-                message: 'Not enough Intermediate questions available'
+                message: quiz.isAIGenerated
+                    ? 'Not enough generated questions available'
+                    : 'Not enough Intermediate questions available'
             });
         }
 
         // Shuffle and pick 3 random questions
-        const shuffledQuestions = [...mediumQuestions].sort(() => Math.random() - 0.5);
+        const shuffledQuestions = [...startingQuestions].sort(() => Math.random() - 0.5);
         const selectedQuestions = shuffledQuestions.slice(0, 3);
 
         // Map and shuffle options for each question
@@ -48,6 +68,9 @@ router.get('/start', authMiddleware, async (req, res) => {
             concept: q.concept,
             difficulty: q.difficulty
         }));
+        const configuredQuestionCount = quiz.isAIGenerated
+            ? quiz.questions.length
+            : Math.min(readSettings().maxQuestions, quiz.questions.length);
 
         res.status(200).json({
             success: true,
@@ -55,7 +78,8 @@ router.get('/start', authMiddleware, async (req, res) => {
             data: {
                 quizId: quiz._id,
                 topic: quiz.topic,
-                totalQuestions: quiz.totalQuestions,
+                totalQuestions: configuredQuestionCount,
+                isAIGenerated: quiz.isAIGenerated,
                 questions: firstQuestions,
                 currentQuestionIndex: 0
             }
@@ -94,6 +118,9 @@ router.post('/evaluate', authMiddleware, async (req, res) => {
                 success: false,
                 message: 'Quiz not found'
             });
+        }
+        if (quiz.isAIGenerated && String(quiz.createdBy) !== String(req.user.userId)) {
+            return res.status(404).json({ success: false, message: 'Quiz not found' });
         }
 
         // Find the specific question
@@ -188,9 +215,9 @@ router.post('/evaluate', authMiddleware, async (req, res) => {
 // ============================================
 router.post('/finish', authMiddleware, async (req, res) => {
     try {
-        const { quizId, responses } = req.body;
+        const { quizId, responses, timeTaken } = req.body;
 
-        if (!quizId || !responses || responses.length === 0) {
+        if (!quizId || !Array.isArray(responses) || responses.length === 0) {
             return res.status(400).json({
                 success: false,
                 message: 'Please provide quizId and responses array'
@@ -206,25 +233,62 @@ router.post('/finish', authMiddleware, async (req, res) => {
                 message: 'Quiz not found'
             });
         }
+        if (quiz.isAIGenerated && String(quiz.createdBy) !== String(req.user.userId)) {
+            return res.status(404).json({ success: false, message: 'Quiz not found' });
+        }
 
-        // Process all responses
-        const processedResponses = responses.map(r => ({
-            questionId: r.questionId,
-            questionText: r.questionText,
-            selectedOption: r.selectedOption,
-            correctAnswer: r.correctAnswer,
-            isCorrect: r.isCorrect,
-            concept: r.concept,
-            difficulty: r.difficulty
-        }));
+        if (Object.prototype.hasOwnProperty.call(req.body, 'timeTaken') &&
+            (!Number.isSafeInteger(timeTaken) || timeTaken < 0)) {
+            return res.status(400).json({ success: false, message: 'timeTaken must be a non-negative integer' });
+        }
+
+        if (responses.length > quiz.questions.length) {
+            return res.status(400).json({ success: false, message: 'Too many quiz responses' });
+        }
+
+        const answeredQuestionIds = new Set();
+        const processedResponses = [];
+        for (const response of responses) {
+            if (!response || typeof response !== 'object' || Array.isArray(response)) {
+                return res.status(400).json({ success: false, message: 'Invalid quiz response' });
+            }
+            const questionId = String(response.questionId || '');
+            const selectedOption = String(response.selectedOption || '');
+            const question = quiz.questions.id(questionId);
+
+            if (!question || !selectedOption || !question.options.some(option => option.trim() === selectedOption.trim())) {
+                return res.status(400).json({ success: false, message: 'Invalid question or answer in quiz responses' });
+            }
+            if (answeredQuestionIds.has(questionId)) {
+                return res.status(400).json({ success: false, message: 'Duplicate question in quiz responses' });
+            }
+            answeredQuestionIds.add(questionId);
+
+            processedResponses.push({
+                questionId: question._id,
+                questionText: question.text,
+                selectedOption,
+                options: [...question.options],
+                correctAnswer: question.correctAnswer,
+                isCorrect: question.correctAnswer.trim() === selectedOption.trim(),
+                concept: question.concept,
+                difficulty: question.difficulty
+            });
+        }
 
         // Calculate final score
-        const totalQuestions = responses.length;
-        const correctAnswers = responses.filter(r => r.isCorrect).length;
+        const totalQuestions = processedResponses.length;
+        const correctAnswers = processedResponses.filter(r => r.isCorrect).length;
         const finalScore = Math.round((correctAnswers / totalQuestions) * 100);
+        const recordedTimeTaken = timeTaken === undefined ? 0 : timeTaken;
 
-        // Assign badge
-        const badgeEarned = assignBadge(finalScore);
+        const recentAttempts = await Attempt.find({ userId: req.user.userId })
+            .sort({ completedAt: -1 })
+            .limit(4)
+            .select('score');
+        const recentScores = [finalScore, ...recentAttempts.map(attempt => attempt.score)];
+        const recentAverageScore = calculateRecentAverage(recentScores);
+        const badgeEarned = assignBadge(recentAverageScore);
 
         // Save the attempt
         const attempt = new Attempt({
@@ -235,42 +299,35 @@ router.post('/finish', authMiddleware, async (req, res) => {
             totalQuestions: totalQuestions,
             correctAnswers: correctAnswers,
             score: finalScore,
-            badgeEarned: badgeEarned
+            badgeEarned: badgeEarned,
+            timeTaken: recordedTimeTaken
         });
 
         await attempt.save();
 
         // Update user's badge if it has improved
         const User = require('../models/User');
-        const badgeRank = { 'Beginner': 1, 'Intermediate': 2, 'Advanced': 3 };
         const user = await User.findById(req.user.userId);
+        const badgeUpgraded = !user.badge || getBadgeRank(badgeEarned) > getBadgeRank(user.badge);
 
-        if (!user.badge || badgeRank[badgeEarned] > badgeRank[user.badge]) {
+        if (user.badge !== badgeEarned) {
             user.badge = badgeEarned;
             await user.save();
         }
 
         // Send real-time notifications
         // Check if notifications are enabled
-        const fs = require('fs');
-        const path = require('path');
-        const settingsPath = path.join(__dirname, '..', 'data', 'settings.json');
-        let enableNotifications = true;
-
-        if (fs.existsSync(settingsPath)) {
-            const settings = JSON.parse(fs.readFileSync(settingsPath, 'utf8'));
-            enableNotifications = settings.enableNotifications !== false;
-        }
+        const enableNotifications = readSettings().enableNotifications;
 
         const sendNotification = req.app.get('sendNotification');
         if (sendNotification && enableNotifications) {
             await sendNotification(req.user.userId, {
-                message: `Quiz completed! You scored ${finalScore}% and earned the ${badgeEarned} badge.`,
+                message: `Quiz completed with ${finalScore}%. Your average across the last ${recentScores.length} quizzes is ${recentAverageScore}%, so your current badge is ${badgeEarned}.`,
                 type: 'quiz_completed',
                 relatedId: attempt._id
             });
 
-            if (!user.badge || badgeRank[badgeEarned] > badgeRank[user.badge]) {
+            if (badgeUpgraded) {
                 await sendNotification(req.user.userId, {
                     message: `🎉 Congratulations! Your badge has been upgraded to ${badgeEarned}!`,
                     type: 'badge_upgrade',
@@ -285,10 +342,12 @@ router.post('/finish', authMiddleware, async (req, res) => {
             data: {
                 attemptId: attempt._id,
                 score: finalScore,
+                recentAverageScore,
                 badgeEarned: badgeEarned,
                 correctAnswers: correctAnswers,
                 totalQuestions: totalQuestions,
                 responses: processedResponses,
+                timeTaken: attempt.timeTaken,
                 completedAt: attempt.completedAt
             }
         });
