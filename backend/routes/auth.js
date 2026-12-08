@@ -356,24 +356,42 @@ router.get('/me', authMiddleware, async (req, res) => {
 router.put('/update-profile', authMiddleware, async (req, res) => {
     try {
         const userId = req.user.userId;
-        const { name } = req.body;
+        const hasName = Object.prototype.hasOwnProperty.call(req.body, 'name');
+        const hasEmail = Object.prototype.hasOwnProperty.call(req.body, 'email');
 
         const user = await User.findById(userId);
         if (!user) {
             return res.status(404).json({ success: false, message: 'User not found' });
         }
 
-        if (Object.prototype.hasOwnProperty.call(req.body, 'email') &&
-            String(req.body.email || '').trim().toLowerCase() !== user.email.toLowerCase()) {
+        if (!hasName && !hasEmail) {
             return res.status(400).json({
                 success: false,
-                message: 'Email address cannot be changed from profile settings',
+                message: 'Name or email is required',
             });
         }
 
-        // Update name if provided
-        if (name) {
-            user.name = name.trim();
+        if (hasName) {
+            if (typeof req.body.name !== 'string' || !req.body.name.trim()) {
+                return res.status(400).json({ success: false, message: 'Name cannot be empty' });
+            }
+            user.name = req.body.name.trim();
+        }
+
+        if (hasEmail) {
+            if (typeof req.body.email !== 'string') {
+                return res.status(400).json({ success: false, message: 'A valid email address is required' });
+            }
+            const email = req.body.email.trim().toLowerCase();
+            if (!/^\S+@\S+\.\S+$/.test(email)) {
+                return res.status(400).json({ success: false, message: 'A valid email address is required' });
+            }
+
+            const existingUser = await User.findOne({ email, _id: { $ne: userId } }).select('_id');
+            if (existingUser) {
+                return res.status(409).json({ success: false, message: 'Email address is already in use' });
+            }
+            user.email = email;
         }
 
         await user.save();
@@ -391,6 +409,9 @@ router.put('/update-profile', authMiddleware, async (req, res) => {
             }
         });
     } catch (error) {
+        if (error.code === 11000 && error.keyPattern?.email) {
+            return res.status(409).json({ success: false, message: 'Email address is already in use' });
+        }
         console.error('Update profile error:', error.message);
         res.status(500).json({ success: false, message: 'Server error' });
     }

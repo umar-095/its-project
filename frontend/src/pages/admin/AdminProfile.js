@@ -13,7 +13,6 @@ import { toast } from 'react-toastify';
 const profileSections = [
     { id: 'profile', label: 'Profile', icon: <FiUser size={17} /> },
     { id: 'settings', label: 'Settings', icon: <FiSettings size={17} /> },
-    { id: 'password', label: 'Change Password', icon: <FiLock size={17} /> },
 ];
 
 const defaultSettings = {
@@ -31,7 +30,10 @@ const AdminProfile = () => {
     const activeSection = profileSections.some(section => section.id === requestedSection)
         ? requestedSection
         : 'profile';
-    const [name, setName] = useState(user?.name || '');
+    const [profileData, setProfileData] = useState({
+        name: user?.name || '',
+        email: user?.email || '',
+    });
     const [savingProfile, setSavingProfile] = useState(false);
     const [settings, setSettings] = useState(defaultSettings);
     const [loadingSettings, setLoadingSettings] = useState(false);
@@ -61,8 +63,11 @@ const AdminProfile = () => {
     };
 
     useEffect(() => {
-        setName(user?.name || '');
-    }, [user?.name]);
+        setProfileData({
+            name: user?.name || '',
+            email: user?.email || '',
+        });
+    }, [user?.name, user?.email]);
 
     useEffect(() => {
         if (activeSection !== 'settings' || settingsLoaded) return;
@@ -92,14 +97,21 @@ const AdminProfile = () => {
 
     const saveProfile = async (event) => {
         event.preventDefault();
-        if (!name.trim()) {
+        if (!profileData.name.trim()) {
             toast.error('Name cannot be empty');
+            return;
+        }
+        if (!profileData.email.trim()) {
+            toast.error('Email cannot be empty');
             return;
         }
 
         setSavingProfile(true);
         try {
-            const response = await updateProfile({ name: name.trim() });
+            const response = await updateProfile({
+                name: profileData.name.trim(),
+                email: profileData.email.trim(),
+            });
             if (!response?.success) throw new Error(response?.message || 'Could not update profile');
             toast.success('Profile updated');
         } catch (error) {
@@ -172,7 +184,7 @@ const AdminProfile = () => {
     };
 
     const renderProfile = () => (
-        <form onSubmit={saveProfile}>
+        <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '24px' }}>
                 <div style={{ width: '58px', height: '58px', borderRadius: '18px', background: 'linear-gradient(135deg, #7C3AED, #EC4899)', display: 'grid', placeItems: 'center', color: '#fff', fontSize: '22px', fontWeight: 800 }}>
                     {(user?.name || 'A').charAt(0).toUpperCase()}
@@ -185,12 +197,6 @@ const AdminProfile = () => {
                     <FiShield size={13} /> ADMIN
                 </span>
             </div>
-
-            <label style={{ display: 'block', marginBottom: '16px' }}>
-                <span style={{ display: 'block', color: colors.textSecondary, fontSize: '12px', fontWeight: 700, marginBottom: '6px' }}>Display name</span>
-                <input value={name} onChange={(event) => setName(event.target.value)} style={fieldStyle} autoComplete="name" />
-            </label>
-
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '14px', marginBottom: '20px' }}>
                 <div>
                     <span style={{ display: 'block', color: colors.textSecondary, fontSize: '12px', fontWeight: 700, marginBottom: '6px' }}>Username</span>
@@ -199,90 +205,108 @@ const AdminProfile = () => {
                     </div>
                 </div>
                 <div>
-                    <span style={{ display: 'block', color: colors.textSecondary, fontSize: '12px', fontWeight: 700, marginBottom: '6px' }}>Login email</span>
-                    <div style={{ ...fieldStyle, display: 'flex', alignItems: 'center', gap: '8px', color: colors.textSecondary }} title="Email cannot be changed here">
-                        <FiMail size={14} /> {user?.email || '—'}
+                    <span style={{ display: 'block', color: colors.textSecondary, fontSize: '12px', fontWeight: 700, marginBottom: '6px' }}>Name</span>
+                    <div style={{ ...fieldStyle, display: 'flex', alignItems: 'center', gap: '8px', color: colors.textSecondary }}>
+                        {user?.name || '—'}
                     </div>
                 </div>
             </div>
-
-            <div style={{ padding: '14px 16px', borderRadius: '12px', background: `${colors.teal}10`, border: `1px solid ${colors.teal}30`, marginBottom: '20px', color: colors.textSecondary, fontSize: '12px', lineHeight: 1.6 }}>
-                Your email and administrator role are read-only. Use Change Password to update your account credentials.
+            <div>
+                <span style={{ display: 'block', color: colors.textSecondary, fontSize: '12px', fontWeight: 700, marginBottom: '6px' }}>Login email</span>
+                <div style={{ ...fieldStyle, display: 'flex', alignItems: 'center', gap: '8px', color: colors.textSecondary }}>
+                    <FiMail size={14} /> {user?.email || '—'}
+                </div>
             </div>
-
-            <button type="submit" disabled={savingProfile} style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '11px 16px', border: 0, borderRadius: '10px', background: 'linear-gradient(135deg, #7C3AED, #6D28D9)', color: '#fff', fontSize: '13px', fontWeight: 700, cursor: savingProfile ? 'wait' : 'pointer', opacity: savingProfile ? 0.7 : 1 }}>
-                <FiSave size={15} /> {savingProfile ? 'Saving…' : 'Save profile'}
-            </button>
-        </form>
+        </div>
     );
 
     const renderSettings = () => (
         <div>
             <div style={{ marginBottom: '22px' }}>
-                <h2 style={{ color: colors.text, fontSize: '19px', fontWeight: 800 }}>Admin Settings</h2>
-                <p style={{ color: colors.textSecondary, fontSize: '12px', marginTop: '4px' }}>Configure quiz behavior and system preferences</p>
+                <h2 style={{ color: colors.text, fontSize: '19px', fontWeight: 800 }}>Account Settings</h2>
+                <p style={{ color: colors.textSecondary, fontSize: '12px', marginTop: '4px' }}>Update your account details, password, and system preferences</p>
             </div>
-            {loadingSettings ? (
-                <div style={{ padding: '40px', textAlign: 'center', color: colors.textSecondary }}>Loading settings…</div>
-            ) : settingsLoadError ? (
-                <div role="alert" style={{ padding: '18px', borderRadius: '12px', border: `1px solid ${colors.rose}55`, background: `${colors.rose}10`, color: colors.textSecondary, fontSize: '13px' }}>
-                    <p style={{ marginBottom: '12px' }}>Settings could not be loaded: {settingsLoadError}</p>
-                    <button type="button" onClick={() => setSettingsRetry((attempt) => attempt + 1)} style={{ padding: '8px 12px', border: 0, borderRadius: '8px', background: colors.primary, color: '#fff', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}>
-                        Retry
-                    </button>
-                </div>
-            ) : (
-                <>
-                    <label style={{ display: 'block', marginBottom: '18px' }}>
-                        <span style={{ display: 'block', color: colors.textSecondary, fontSize: '12px', fontWeight: 700, marginBottom: '6px' }}>System name</span>
-                        <input value={settings.siteName} onChange={(event) => setSettings({ ...settings, siteName: event.target.value })} style={fieldStyle} />
-                    </label>
-                    <label style={{ display: 'block', marginBottom: '18px' }}>
-                        <span style={{ display: 'block', color: colors.textSecondary, fontSize: '12px', fontWeight: 700, marginBottom: '6px' }}>Questions per regular quiz</span>
-                        <select value={settings.maxQuestions} onChange={(event) => setSettings({ ...settings, maxQuestions: Number(event.target.value) })} style={{ ...fieldStyle, cursor: 'pointer' }}>
-                            <option value={15}>15 questions</option>
-                            <option value={30}>30 questions</option>
-                            <option value={50}>50 questions</option>
-                        </select>
-                    </label>
-
-                    <div style={{ border: `1px solid ${colors.border}`, borderRadius: '13px', padding: '4px 16px', marginBottom: '18px' }}>
-                        {[
-                            { key: 'enableNotifications', title: 'System notifications', description: 'Allow quiz and account notifications' },
-                            { key: 'enableFeedback', title: 'Student feedback', description: 'Allow students to submit feedback' },
-                        ].map((item, index) => (
-                            <div key={item.key} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '16px', padding: '14px 0', borderBottom: index === 0 ? `1px solid ${colors.border}` : 'none' }}>
-                                <div>
-                                    <p style={{ color: colors.text, fontSize: '13px', fontWeight: 700 }}>{item.title}</p>
-                                    <p style={{ color: colors.textMuted, fontSize: '11px', marginTop: '3px' }}>{item.description}</p>
-                                </div>
-                                <button type="button" role="switch" aria-checked={settings[item.key]} aria-label={item.title}
-                                    onClick={() => setSettings({ ...settings, [item.key]: !settings[item.key] })}
-                                    style={{ width: '46px', height: '26px', border: 0, borderRadius: '20px', background: settings[item.key] ? '#059669' : colors.border, padding: '3px', cursor: 'pointer', flexShrink: 0 }}>
-                                    <span style={{ display: 'block', width: '20px', height: '20px', borderRadius: '50%', background: '#fff', transform: settings[item.key] ? 'translateX(20px)' : 'translateX(0)', transition: 'transform 0.2s ease' }} />
-                                </button>
-                            </div>
-                        ))}
-                    </div>
-
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '16px', padding: '14px 16px', border: `1px solid ${colors.border}`, borderRadius: '13px', marginBottom: '20px' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                            {isDark ? <FiMoon color="#A78BFA" /> : <FiSun color="#D97706" />}
-                            <div>
-                                <p style={{ color: colors.text, fontSize: '13px', fontWeight: 700 }}>Admin appearance</p>
-                                <p style={{ color: colors.textMuted, fontSize: '11px', marginTop: '3px' }}>{isDark ? 'Dark mode' : 'Light mode'}</p>
-                            </div>
-                        </div>
-                        <button type="button" onClick={toggleTheme} style={{ padding: '8px 12px', borderRadius: '9px', border: `1px solid ${colors.border}`, color: colors.text, background: colors.surfaceAlt, cursor: 'pointer', fontSize: '12px', fontWeight: 600 }}>
-                            Switch to {isDark ? 'light' : 'dark'}
+            <form onSubmit={saveProfile} style={{ marginBottom: '28px' }}>
+                <h3 style={{ color: colors.text, fontSize: '15px', fontWeight: 750, marginBottom: '14px' }}>Account details</h3>
+                <label style={{ display: 'block', marginBottom: '16px' }}>
+                    <span style={{ display: 'block', color: colors.textSecondary, fontSize: '12px', fontWeight: 700, marginBottom: '6px' }}>Display name</span>
+                    <input value={profileData.name} onChange={(event) => setProfileData({ ...profileData, name: event.target.value })} style={fieldStyle} autoComplete="name" required />
+                </label>
+                <label style={{ display: 'block', marginBottom: '16px' }}>
+                    <span style={{ display: 'block', color: colors.textSecondary, fontSize: '12px', fontWeight: 700, marginBottom: '6px' }}>Login email</span>
+                    <input type="email" value={profileData.email} onChange={(event) => setProfileData({ ...profileData, email: event.target.value })} style={fieldStyle} autoComplete="email" required />
+                </label>
+                <button type="submit" disabled={savingProfile} style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '11px 16px', border: 0, borderRadius: '10px', background: 'linear-gradient(135deg, #7C3AED, #6D28D9)', color: '#fff', fontSize: '13px', fontWeight: 700, cursor: savingProfile ? 'wait' : 'pointer', opacity: savingProfile ? 0.7 : 1 }}>
+                    <FiSave size={15} /> {savingProfile ? 'Saving…' : 'Save account details'}
+                </button>
+            </form>
+            <div style={{ borderTop: `1px solid ${colors.border}`, paddingTop: '24px', marginBottom: '28px' }}>
+                {renderPassword()}
+            </div>
+            <div style={{ borderTop: `1px solid ${colors.border}`, paddingTop: '24px' }}>
+                <h3 style={{ color: colors.text, fontSize: '15px', fontWeight: 750, marginBottom: '14px' }}>System preferences</h3>
+                {loadingSettings ? (
+                    <div style={{ padding: '40px', textAlign: 'center', color: colors.textSecondary }}>Loading settings…</div>
+                ) : settingsLoadError ? (
+                    <div role="alert" style={{ padding: '18px', borderRadius: '12px', border: `1px solid ${colors.rose}55`, background: `${colors.rose}10`, color: colors.textSecondary, fontSize: '13px' }}>
+                        <p style={{ marginBottom: '12px' }}>Settings could not be loaded: {settingsLoadError}</p>
+                        <button type="button" onClick={() => setSettingsRetry((attempt) => attempt + 1)} style={{ padding: '8px 12px', border: 0, borderRadius: '8px', background: colors.primary, color: '#fff', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}>
+                            Retry
                         </button>
                     </div>
+                ) : (
+                    <>
+                        <label style={{ display: 'block', marginBottom: '18px' }}>
+                            <span style={{ display: 'block', color: colors.textSecondary, fontSize: '12px', fontWeight: 700, marginBottom: '6px' }}>System name</span>
+                            <input value={settings.siteName} onChange={(event) => setSettings({ ...settings, siteName: event.target.value })} style={fieldStyle} />
+                        </label>
+                        <label style={{ display: 'block', marginBottom: '18px' }}>
+                            <span style={{ display: 'block', color: colors.textSecondary, fontSize: '12px', fontWeight: 700, marginBottom: '6px' }}>Questions per regular quiz</span>
+                            <select value={settings.maxQuestions} onChange={(event) => setSettings({ ...settings, maxQuestions: Number(event.target.value) })} style={{ ...fieldStyle, cursor: 'pointer' }}>
+                                <option value={15}>15 questions</option>
+                                <option value={30}>30 questions</option>
+                                <option value={50}>50 questions</option>
+                            </select>
+                        </label>
 
-                    <button type="button" onClick={saveSettings} disabled={savingSettings} style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '11px 16px', border: 0, borderRadius: '10px', background: 'linear-gradient(135deg, #0D9488, #059669)', color: '#fff', fontSize: '13px', fontWeight: 700, cursor: savingSettings ? 'wait' : 'pointer', opacity: savingSettings ? 0.7 : 1 }}>
-                        <FiSave size={15} /> {savingSettings ? 'Saving…' : 'Save settings'}
-                    </button>
-                </>
-            )}
+                        <div style={{ border: `1px solid ${colors.border}`, borderRadius: '13px', padding: '4px 16px', marginBottom: '18px' }}>
+                            {[
+                                { key: 'enableNotifications', title: 'System notifications', description: 'Allow quiz and account notifications' },
+                                { key: 'enableFeedback', title: 'Student feedback', description: 'Allow students to submit feedback' },
+                            ].map((item, index) => (
+                                <div key={item.key} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '16px', padding: '14px 0', borderBottom: index === 0 ? `1px solid ${colors.border}` : 'none' }}>
+                                    <div>
+                                        <p style={{ color: colors.text, fontSize: '13px', fontWeight: 700 }}>{item.title}</p>
+                                        <p style={{ color: colors.textMuted, fontSize: '11px', marginTop: '3px' }}>{item.description}</p>
+                                    </div>
+                                    <button type="button" role="switch" aria-checked={settings[item.key]} aria-label={item.title}
+                                        onClick={() => setSettings({ ...settings, [item.key]: !settings[item.key] })}
+                                        style={{ width: '46px', height: '26px', border: 0, borderRadius: '20px', background: settings[item.key] ? '#059669' : colors.border, padding: '3px', cursor: 'pointer', flexShrink: 0 }}>
+                                        <span style={{ display: 'block', width: '20px', height: '20px', borderRadius: '50%', background: '#fff', transform: settings[item.key] ? 'translateX(20px)' : 'translateX(0)', transition: 'transform 0.2s ease' }} />
+                                    </button>
+                                </div>
+                            ))}
+                        </div>
+
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '16px', padding: '14px 16px', border: `1px solid ${colors.border}`, borderRadius: '13px', marginBottom: '20px' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                                {isDark ? <FiMoon color="#A78BFA" /> : <FiSun color="#D97706" />}
+                                <div>
+                                    <p style={{ color: colors.text, fontSize: '13px', fontWeight: 700 }}>Admin appearance</p>
+                                    <p style={{ color: colors.textMuted, fontSize: '11px', marginTop: '3px' }}>{isDark ? 'Dark mode' : 'Light mode'}</p>
+                                </div>
+                            </div>
+                            <button type="button" onClick={toggleTheme} style={{ padding: '8px 12px', borderRadius: '9px', border: `1px solid ${colors.border}`, color: colors.text, background: colors.surfaceAlt, cursor: 'pointer', fontSize: '12px', fontWeight: 600 }}>
+                                Switch to {isDark ? 'light' : 'dark'}
+                            </button>
+                        </div>
+
+                        <button type="button" onClick={saveSettings} disabled={savingSettings} style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '11px 16px', border: 0, borderRadius: '10px', background: 'linear-gradient(135deg, #0D9488, #059669)', color: '#fff', fontSize: '13px', fontWeight: 700, cursor: savingSettings ? 'wait' : 'pointer', opacity: savingSettings ? 0.7 : 1 }}>
+                            <FiSave size={15} /> {savingSettings ? 'Saving…' : 'Save settings'}
+                        </button>
+                    </>
+                )}
+            </div>
         </div>
     );
 
@@ -342,7 +366,6 @@ const AdminProfile = () => {
                     <section style={{ flex: '1 1 500px', minWidth: 0, background: colors.surface, border: `1px solid ${colors.border}`, borderRadius: '16px', padding: '26px', boxShadow: '0 12px 30px rgba(15,23,42,0.06)' }}>
                         {activeSection === 'profile' && renderProfile()}
                         {activeSection === 'settings' && renderSettings()}
-                        {activeSection === 'password' && renderPassword()}
                     </section>
                 </div>
             </main>

@@ -1,6 +1,6 @@
 {
   "siteName": "Intelligent Tutoring System",
-  "maxQuestions": 50,
+  "maxQuestions": 15,
   "enableNotifications": true,
   "enableFeedback": true
 }
