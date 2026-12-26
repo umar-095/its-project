@@ -5,7 +5,7 @@ import {
     FiTarget, FiStar, FiBarChart2,
     FiCalendar, FiTrendingUp, FiArrowLeft, FiActivity,
     FiChevronRight, FiClock, FiCheckCircle, FiXCircle,
-    FiZap, FiHelpCircle, FiChevronDown
+    FiZap, FiHelpCircle, FiChevronDown, FiAward
 } from 'react-icons/fi';
 import { useTheme } from '../context/ThemeContext';
 import Navbar from '../components/Navbar';
@@ -279,33 +279,67 @@ const Progress = () => {
                         </div>
                     </div>
 
-                    <motion.div
-                        whileHover={{ y: -2 }}
-                        style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '14px',
-                            padding: '10px 20px',
-                            borderRadius: '16px',
-                            background: isDark ? 'rgba(255,255,255,0.03)' : '#FFFFFF',
-                            border: `1px solid ${colors.border}`,
-                            boxShadow: '0 2px 8px rgba(0,0,0,0.04)',
-                        }}
-                    >
-                        <span style={{ fontSize: '28px' }}>{badge.icon}</span>
-                        <div>
-                            <p style={{ fontSize: '11px', color: colors.textMuted, fontWeight: 500 }}>Current Badge</p>
-                            <p style={{
-                                fontSize: '15px',
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+                        <motion.button
+                            whileHover={{ y: -2, boxShadow: '0 8px 22px rgba(217,119,6,0.2)' }}
+                            whileTap={{ scale: 0.97 }}
+                            onClick={() => navigate('/achievements')}
+                            style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '9px',
+                                padding: '12px 16px',
+                                borderRadius: '14px',
+                                background: isDark ? 'rgba(217,119,6,0.12)' : '#FFFBEB',
+                                border: `1px solid ${isDark ? 'rgba(217,119,6,0.35)' : '#FDE68A'}`,
+                                color: isDark ? '#FBBF24' : '#B45309',
+                                fontSize: '13px',
                                 fontWeight: 700,
-                                background: badge.gradient,
-                                WebkitBackgroundClip: 'text',
-                                WebkitTextFillColor: 'transparent',
+                                cursor: 'pointer',
+                                fontFamily: "'Inter', sans-serif",
+                            }}
+                        >
+                            <FiAward size={17} />
+                            Achievements
+                            <span style={{
+                                minWidth: '22px',
+                                padding: '2px 6px',
+                                borderRadius: '999px',
+                                background: isDark ? 'rgba(217,119,6,0.2)' : '#FEF3C7',
+                                textAlign: 'center',
+                                fontSize: '11px',
                             }}>
-                                {currentBadge}
-                            </p>
-                        </div>
-                    </motion.div>
+                                {stats ? stats.unlockedAchievements || 0 : '—'}
+                            </span>
+                        </motion.button>
+                        <motion.div
+                            whileHover={{ y: -2 }}
+                            style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '14px',
+                                padding: '10px 20px',
+                                borderRadius: '16px',
+                                background: isDark ? 'rgba(255,255,255,0.03)' : '#FFFFFF',
+                                border: `1px solid ${colors.border}`,
+                                boxShadow: '0 2px 8px rgba(0,0,0,0.04)',
+                            }}
+                        >
+                            <span style={{ fontSize: '28px' }}>{badge.icon}</span>
+                            <div>
+                                <p style={{ fontSize: '11px', color: colors.textMuted, fontWeight: 500 }}>Current Badge</p>
+                                <p style={{
+                                    fontSize: '15px',
+                                    fontWeight: 700,
+                                    background: badge.gradient,
+                                    WebkitBackgroundClip: 'text',
+                                    WebkitTextFillColor: 'transparent',
+                                }}>
+                                    {currentBadge}
+                                </p>
+                            </div>
+                        </motion.div>
+                    </div>
                 </motion.div>
 
                 {/* ========== STATS OVERVIEW - WITH RECENT SCORE ========== */}
